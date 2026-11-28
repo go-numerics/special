@@ -2,6 +2,7 @@ package special
 
 import (
 	"math"
+	"math/bits"
 	"testing"
 )
 
@@ -40,7 +41,13 @@ func logOracle(n int, x float64) float64 {
 
 // TestPolygammaHugeNoNaN: no NaN for any x, and the right ±Inf or ±0.
 func TestPolygammaHugeNoNaN(t *testing.T) {
-	for _, n := range []int{599999, 600000, 850000, 900000, 3400000, 3400001, 10000000, 100000000, 1 << 40} {
+	ns := []int{599999, 600000, 850000, 900000, 3400000, 3400001, 10000000, 100000000}
+	if bits.UintSize == 64 {
+		// 1<<(UintSize-24) is 2^40 here and a harmless 2^8 on 32-bit targets,
+		// where 1<<40 does not fit an int (the constant would not compile).
+		ns = append(ns, 1<<(bits.UintSize-24))
+	}
+	for _, n := range ns {
 		sign := 1.0
 		if n%2 == 0 {
 			sign = -1
