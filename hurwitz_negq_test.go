@@ -142,7 +142,8 @@ func bigHurwitzPos(s int, x *big.Float) *big.Float {
 // bigHurwitzNeg returns ζ(s, q) for q < 0 not an integer, integer s >= 2, and
 // the scale S = ζ(s,f) + ζ(s,1-f) the cancellation is measured against. Up
 // to 4000 negative terms it sums them directly (independent of the identity
-// under test); beyond, by DLMF 25.11.3 applied m times.
+// under test); beyond, by the finite Euler–Maclaurin sum bigNegSumFinite
+// (itself checked against the direct sum, TestHurwitzNegQOracle).
 func bigHurwitzNeg(s int, q float64) (val, scale *big.Float) {
 	m := math.Ceil(-q)
 	bq := bigf().SetFloat64(q)
@@ -163,12 +164,76 @@ func bigHurwitzNeg(s int, q float64) (val, scale *big.Float) {
 		}
 		return val, scale
 	}
-	zb := bigHurwitzPos(s, bigf().Sub(bigf().SetInt64(1), bq))
-	d := bigf().Sub(za, zb)
+	d := bigNegSumFinite(s, a, int(m))
 	if sign < 0 {
 		d.Neg(d)
 	}
 	return bigf().Add(zf, d), scale
+}
+
+// bigNegSumFinite returns Σ_{i<m} (a+i)^-s by the Euler–Maclaurin formula for
+// a FINITE sum, g(x) = (x+a)^-s,
+//
+//	Σ_{i=w}^{m-1} g(i) = ∫_w^m g - (g(m) - g(w))/2 + Σ_j B_2j/(2j)! (g^(2j-1)(m) - g^(2j-1)(w)),
+//
+// after w = 200+s explicit terms. It does not use the shift identity of
+// hurwitzNegFar (it never evaluates a ζ(s, ·) at 1-q): the cross-check against
+// the direct sum is TestHurwitzNegQOracle.
+func bigNegSumFinite(s int, a *big.Float, m int) *big.Float {
+	oracleOnce.Do(oracleInit)
+	w := 200 + s
+	if m <= w {
+		sum := bigf()
+		for i := 0; i < m; i++ {
+			sum.Add(sum, bigPowNeg(bigf().Add(a, bigf().SetInt64(int64(i))), s))
+		}
+		return sum
+	}
+	sum := bigf()
+	for i := 0; i < w; i++ {
+		sum.Add(sum, bigPowNeg(bigf().Add(a, bigf().SetInt64(int64(i))), s))
+	}
+	xw := bigf().Add(a, bigf().SetInt64(int64(w)))
+	xm := bigf().Add(a, bigf().SetInt64(int64(m)))
+	sm1 := bigf().SetInt64(int64(s - 1))
+	sum.Add(sum, bigf().Quo(bigf().Sub(bigPowNeg(xw, s-1), bigPowNeg(xm, s-1)), sm1))
+	sum.Add(sum, bigf().Quo(bigf().Sub(bigPowNeg(xw, s), bigPowNeg(xm, s)), bigf().SetInt64(2)))
+	// g^(2j-1)(x) = -(s)_{2j-1} (x+a)^-(s+2j-1): the j-th term is
+	// B_2j/(2j)! (s)_{2j-1} (xw^-(s+2j-1) - xm^-(s+2j-1)).
+	iw2, im2 := bigPowNeg(xw, 2), bigPowNeg(xm, 2)
+	wj, mj := bigPowNeg(xw, s+1), bigPowNeg(xm, s+1)
+	poch := bigf().SetInt64(int64(s))
+	for j := 1; j <= len(oracleB); j++ {
+		term := bigf().Mul(oracleB[j-1], poch)
+		term.Mul(term, bigf().Sub(wj, mj))
+		sum.Add(sum, term)
+		poch.Mul(poch, bigf().SetInt64(int64(s+2*j-1)))
+		poch.Mul(poch, bigf().SetInt64(int64(s+2*j)))
+		wj.Mul(wj, iw2)
+		mj.Mul(mj, im2)
+	}
+	return sum
+}
+
+// TestHurwitzNegQOracle: the finite Euler–Maclaurin oracle used beyond 4000
+// terms agrees with the direct sum (to 2^-150) where both can be computed.
+func TestHurwitzNegQOracle(t *testing.T) {
+	for _, s := range []int{2, 3, 6, 21, 33} {
+		for _, f := range []float64{0.5, 0.01, 0.3, 0.99} {
+			for _, m := range []int{300, 4000, 9000} {
+				a := bigf().SetFloat64(1 - f)
+				direct := bigf()
+				for i := 0; i < m; i++ {
+					direct.Add(direct, bigPowNeg(bigf().Add(a, bigf().SetInt64(int64(i))), s))
+				}
+				got := bigNegSumFinite(s, a, m)
+				diff := bigf().Sub(got, direct)
+				if diff.Sign() != 0 && diff.MantExp(nil)-direct.MantExp(nil) > -150 {
+					t.Errorf("s=%d f=%g m=%d: finite EM and direct sum differ by 2^%d relative", s, f, m, diff.MantExp(nil)-direct.MantExp(nil))
+				}
+			}
+		}
+	}
 }
 
 func ulpOf(x float64) float64 {
@@ -196,6 +261,12 @@ func TestHurwitzNegQAccuracy(t *testing.T) {
 			}
 		}
 	}
+	// the floats next to a half-integer, where odd s cancels hardest
+	for _, m := range []float64{1, 2, 7, 100, 256, 257, 299, 5000, 1e5, 123456789} {
+		h := -m + 0.5
+		qs = append(qs, math.Nextafter(h, 0), math.Nextafter(h, math.Inf(-1)),
+			math.Nextafter(math.Nextafter(h, 0), 0))
+	}
 	worstRel, worstCancel, worstScale := 0.0, 0.0, 0.0
 	for _, s := range []int{2, 3, 4, 5, 8, 9, 20, 33} {
 		for _, q := range qs {
@@ -208,6 +279,14 @@ func TestHurwitzNegQAccuracy(t *testing.T) {
 			bound := float64(2*ulpOf(want)) + float64(0x1p-72*sc)
 			if !(err <= bound) {
 				t.Errorf("HurwitzZeta(%d, %v) = %v, want %v: error %g > bound %g", s, q, got, want, err, bound)
+			}
+			// a wrong sign or a lost (0) result is an error larger than the
+			// bound whenever the true value is: 2*bound separates them
+			if math.Abs(want) > 2*bound && (got == 0 || math.Signbit(got) != math.Signbit(want)) {
+				t.Errorf("HurwitzZeta(%d, %v) = %v, want %v: wrong sign or lost result", s, q, got, want)
+			}
+			if sc > 0 && sc < 4*math.Abs(want) && !(err <= 2*ulpOf(want)) {
+				t.Errorf("HurwitzZeta(%d, %v) = %v, want %v: not within 2 ulp where nothing cancels", s, q, got, want)
 			}
 			if want != 0 {
 				r := err / math.Abs(want)

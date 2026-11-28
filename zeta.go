@@ -279,7 +279,18 @@ func zetaReflect(s float64) float64 {
 // q < 0 and integer s, the negative terms (q+k)^-s, k < m = ceil(-q), are
 // summed explicitly with their signs and the rest by hurwitzPos when m <=
 // 256; beyond, in O(1) time and memory, by the shift formula (DLMF 25.11.3)
-// as three hurwitzPos calls (hurwitzNegFar).
+// as three hurwitzPos calls (hurwitzNegFar). For odd s and q = -(m - 1/2) the
+// negative terms cancel the first m positive ones exactly and the result is
+// ζ(s, 1-q).
+//
+// Accuracy: for q > 0, and for q < 0 with even s, the error is a few ulp. For
+// q < 0 with odd s, ζ(s,q) is the small difference of ζ(s,f) and ζ(s,1-f)
+// (f = q + ceil(-q)) when f is near 1/2, so only an ABSOLUTE bound holds
+// there: |error| <= 2 ulp + 2^-72 (ζ(s,f) + ζ(s,1-f)) (2^-74 measured against
+// a 400-bit oracle); the relative error is a few ulp wherever the result
+// exceeds 2^-20 of that scale, and degrades in proportion below it (about 600
+// ulp at s = 5, q = -299.5 + ulp). The same bound holds for the explicit sum
+// and for the O(1) formula.
 func HurwitzZeta(s, q float64) float64 {
 	switch {
 	case math.IsNaN(s) || math.IsNaN(q):
@@ -463,9 +474,10 @@ func hurwitzFast(s, q float64) (float64, bool) {
 // rounding of each term); beyond it hurwitzNegFar costs O(1) in q.
 //
 // 256: the direct sum costs 62 ns per term, so 18 µs at 256 against 3.2 µs
-// for hurwitzNegFar (BenchmarkHurwitzNegQ); the direct sum is the more
-// accurate where the odd-s cancellation bites, which keeps this far above the
-// 52 terms at which the costs meet.
+// for hurwitzNegFar (BenchmarkHurwitzNegQ); the costs meet at about 52 terms.
+// Neither is the more accurate near f = 1/2 with odd s (both are bounded by
+// the absolute 2^-72 (ζ(s,f) + ζ(s,1-f)) of HurwitzZeta), so this only trades
+// time against the 2 ulp of the explicit sum away from that cancellation.
 const hurwitzDirectMax = 256
 
 // hurwitzNegFar returns ζ(s, q) for q < 0 not an integer, integer s > 1 and
@@ -487,8 +499,8 @@ const hurwitzDirectMax = 256
 // TestHurwitzNegQAccuracy), so the relative error of the result stays below
 // 2^-52 while the result exceeds 2^-20 of that scale, and degrades as the
 // result falls below it (for f within about 2^-20 of 1/2 and large m, where
-// the true value is itself a small difference). At f = 1/2 the two calls are
-// the same computation and cancel exactly.
+// the true value is itself a small difference). Exactly at f = 1/2 (odd s) the
+// terms cancel in pairs: hurwitzAny returns ζ(s, 1-q) without coming here.
 func hurwitzNegFar(s, q, mf float64, odd bool) scaled {
 	f := sumDD(q, mf)
 	a := sumDD(-q, -(mf - 1))
@@ -496,9 +508,9 @@ func hurwitzNegFar(s, q, mf float64, odd bool) scaled {
 	za := hurwitzPos(s, a)
 	if math.IsInf(zf.m.Hi, 0) || math.IsInf(za.m.Hi, 0) {
 		// the smaller of f and a dominates: s log(1/min) beyond 1e7
+		// (f == a, the only exact cancellation, never gets here: hurwitzAny
+		// answers a half-integer q with odd s before.)
 		switch {
-		case f == a && odd:
-			return hurwitzPos(s, sumDD(-q, 1)) // ζ(s,f) - ζ(s,a) cancels
 		case f.Hi < a.Hi || (f.Hi == a.Hi && f.Lo <= a.Lo):
 			return zf
 		case odd:
@@ -527,6 +539,15 @@ func hurwitzAny(s, q float64) scaled {
 	// in every case.
 	mf := math.Ceil(-q)
 	odd := math.Mod(s, 2) != 0
+	if odd && q == math.Trunc(q)-0.5 {
+		// q = -(m - 1/2): the negative terms are -(j + 1/2)^-s, j < m, and the
+		// positive ones start with (1/2)^-s, so they cancel in pairs and
+		// ζ(s, q) = Σ_{i>=m} (i + 1/2)^-s = ζ(s, 1-q) EXACTLY. Summing them
+		// instead leaves a rounding residue of the size of the terms (2^s
+		// against a result of 2^-s m^(1-s) or less: -3.4e-20 for ζ(21, -255.5),
+		// 3.4e-50 true), whatever the number of terms.
+		return hurwitzPos(s, sumDD(-q, 1))
+	}
 	// The nearest pole decides when its power overflows the exponential's
 	// range of hurwitzPos (|s log| > 1e7): the direct sum would add an Inf
 	// mantissa to the other terms (NaN), hurwitzNegFar picks the dominant.
