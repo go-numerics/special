@@ -553,8 +553,8 @@ const polygammaHugeN = 600000
 // domain, since the factors fall outside float64 and ExpMant.
 //
 //   - x < 0: the term of the nearest pole, at distance at most 1/2, is at
-//     least 2^s, times n! > 1: ±Inf, its sign that of the term ((-1)^s for
-//     the pole below x, + above), except for odd s and x = -(m - 1/2) where
+//     least 2^s, times n! > 1: ±Inf, its sign that of the term (+ for
+//     the pole below x, (-1)^s above), except for odd s and x = -(m - 1/2) where
 //     the terms cancel in pairs and ζ(s, x) = ζ(s, 1-x) (see hurwitzAny).
 //   - x > 0: ζ(s, x) = x^-s Z with 1 <= Z <= 1 + x/(s-1) (the tail Σ_{k>=1}
 //     is at most the integral of t^-s from x), so the result is exp(Λ) Z with
@@ -566,6 +566,13 @@ const polygammaHugeN = 600000
 //     lower test and the exit at 2^-90 are speed only: without them the same
 //     value comes out of up to 1000 more terms.)
 func polygammaHuge(n int, x float64) float64 {
+	v, _ := polygammaHugeTerms(n, x)
+	return v
+}
+
+// polygammaHugeTerms is polygammaHuge, also returning how many terms of Z it
+// summed (the tests count them to hold the early exits).
+func polygammaHugeTerms(n int, x float64) (float64, int) {
 	s := float64(n) + 1
 	sign := 1.0 // (-1)^(n+1) = (-1)^s
 	if n%2 == 0 {
@@ -579,20 +586,24 @@ func polygammaHuge(n int, x float64) float64 {
 			f := sumDD(x, mf)
 			a := sumDD(-x, -(mf - 1))
 			if f.Hi < a.Hi || (f.Hi == a.Hi && f.Lo <= a.Lo) {
-				return float64(sign * math.Inf(1)) // ζ = +Inf (the pole above is nearer)
+				// f <= a: the nearer pole is -m, below x; its term f^-s is
+				// positive, ζ = +Inf
+				return float64(sign * math.Inf(1)), 0
 			}
-			return math.Inf(1) // ζ = (-1)^s Inf, times sign
+			// the nearer pole is -(m-1), above x: ζ = (-1)^s Inf, times sign
+			return math.Inf(1), 0
 		}
 	}
 	lx := logDD(dd.F(x))
 	l0 := dd.Sub(logGammaPos(s), dd.MulF(lx, s))
 	if l0.Hi > 1000 {
-		return float64(sign * math.Inf(1))
+		return float64(sign * math.Inf(1)), 0
 	}
 	if l0.Hi+logDD(dd.F(1+x/(s-1))).Hi < -760 {
-		return math.Copysign(0, sign)
+		return math.Copysign(0, sign), 0
 	}
 	z := dd.F(1)
+	terms := 0
 	for k := 1.0; k < 1000; k++ {
 		d := dd.Sub(logDD(dd.AddF(dd.F(x), k)), lx)
 		m, e := dd.ExpMant(dd.MulF(d, -s))
@@ -600,9 +611,10 @@ func polygammaHuge(n int, x float64) float64 {
 			break
 		}
 		z = dd.Add(z, dd.Ldexp(m, e))
+		terms++
 	}
 	m, e := dd.ExpMant(l0)
-	return float64(sign * math.Ldexp(dd.Mul(z, m).Float(), e))
+	return float64(sign * math.Ldexp(dd.Mul(z, m).Float(), e)), terms
 }
 
 // polygamma1 is Polygamma(1, x) (the scalar function behind TrigammaTo).

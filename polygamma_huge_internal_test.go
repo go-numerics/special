@@ -3,28 +3,22 @@ package special
 import (
 	"math"
 	"testing"
-	"time"
 )
 
-// TestPolygammaHugeZeroIsFast: far above the band the result is 0 whatever
-// Z is, and Z = 1 + Σ (x/(x+k))^s then runs the whole 1000-term cap (the
-// terms stay near 1 for x >> s). The early exit returns without them; the
-// best of many runs is compared, so a loaded host does not fail it.
-func TestPolygammaHugeZeroIsFast(t *testing.T) {
-	best := time.Hour
-	for i := 0; i < 50; i++ {
-		t0 := time.Now()
-		got := polygammaHuge(1000001, 1e20)
-		if d := time.Since(t0); d < best {
-			best = d
-		}
-		if got != 0 {
-			t.Fatalf("polygammaHuge(1000001, 1e20) = %v, want 0", got)
-		}
+// TestPolygammaHugeTerms counts the terms of Z summed. Far above the band the
+// result is 0 whatever Z is, and the early exit takes it without any term
+// (without it the 1000-term cap runs, the terms staying near 1 for x >> s).
+// In the band the 2^-90 exit stops after about thirty terms, not the cap.
+func TestPolygammaHugeTerms(t *testing.T) {
+	v, terms := polygammaHugeTerms(1000001, 1e20)
+	if v != 0 || terms != 0 {
+		t.Errorf("polygammaHugeTerms(1000001, 1e20) = %v, %d terms, want 0 with 0 terms", v, terms)
 	}
-	t.Logf("best %v", best)
-	if best > 10*time.Microsecond { // without the exit: 40 µs, with it: under 1 µs
-		t.Errorf("best of 50 runs %v: the early zero exit is not taken", best)
+	for _, n := range []int{850000, 3400000} {
+		v, terms := polygammaHugeTerms(n, bandX(n, 0))
+		if v == 0 || math.IsInf(v, 0) || terms < 5 || terms > 100 {
+			t.Errorf("polygammaHugeTerms(%d, band) = %v, %d terms, want finite with 5..100 terms", n, v, terms)
+		}
 	}
 }
 
@@ -36,7 +30,7 @@ func TestPolygammaHugeAgainstScaled(t *testing.T) {
 			x := bandX(n, delta)
 			want := Polygamma(n, x) // n < polygammaHugeN: hurwitzAny
 			got := polygammaHuge(n, x)
-			if want == 0 || math.IsInf(want, 0) || math.Abs(got-want) > 1e-9*math.Abs(want) {
+			if want == 0 || math.IsInf(want, 0) || math.Abs(got-want) > float64(0x1p-50*math.Abs(want)) { // measured 0 ulp; 4 ulp allowed
 				t.Errorf("polygammaHuge(%d, %v) = %v, scaled path %v (delta %g)", n, x, got, want, delta)
 			}
 		}
