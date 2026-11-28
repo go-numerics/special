@@ -1,8 +1,10 @@
 package special
 
 import (
+	"fmt"
 	"math"
 	"math/big"
+	"os"
 	"runtime"
 	"sync"
 	"testing"
@@ -16,8 +18,9 @@ import (
 
 const hurwitzNegDeadline = 500 * time.Millisecond // O(1) is microseconds; O(|q|) is minutes
 
-// withinDeadline runs f and fails if it has not returned in time (the
-// spinning goroutine is abandoned: go test exits regardless).
+// withinDeadline runs f and fails if it has not returned in time. The
+// abandoned call is still allocating tens of gigabytes (the defect), so the
+// process ends here rather than let the rest of the suite crawl behind it.
 func withinDeadline(t *testing.T, what string, f func()) {
 	t.Helper()
 	done := make(chan struct{})
@@ -28,7 +31,8 @@ func withinDeadline(t *testing.T, what string, f func()) {
 	select {
 	case <-done:
 	case <-time.After(hurwitzNegDeadline):
-		t.Fatalf("%s did not return within %v", what, hurwitzNegDeadline)
+		fmt.Fprintf(os.Stderr, "--- FAIL: %s: %s did not return within %v\nFAIL\n", t.Name(), what, hurwitzNegDeadline)
+		os.Exit(1)
 	}
 }
 

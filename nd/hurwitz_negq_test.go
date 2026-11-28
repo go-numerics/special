@@ -1,6 +1,8 @@
 package nd
 
 import (
+	"fmt"
+	"os"
 	"testing"
 	"time"
 
@@ -26,7 +28,9 @@ func TestHurwitzZetaNegQBounded(t *testing.T) {
 	select {
 	case <-done:
 	case <-time.After(500 * time.Millisecond):
-		t.Fatal("nd.HurwitzZeta did not return within 500ms")
+		// the abandoned call keeps allocating (the defect): end the process
+		fmt.Fprintln(os.Stderr, "--- FAIL: TestHurwitzZetaNegQBounded: nd.HurwitzZeta did not return within 500ms\nFAIL")
+		os.Exit(1)
 	}
 	if err != nil {
 		t.Fatal(err)
