@@ -531,7 +531,9 @@ func hurwitzAny(s, q float64) scaled {
 	// range of hurwitzPos (|s log| > 1e7): the direct sum would add an Inf
 	// mantissa to the other terms (NaN), hurwitzNegFar picks the dominant.
 	near := math.Min(q+mf, 1-(q+mf))
-	if mf > hurwitzDirectMax || -s*math.Log(near) > 5e6 {
+	// (near >= 2^(e-1), so s(1-e) > 7e6 holds whenever s ln(1/near) > 1e7.)
+	_, e := math.Frexp(near)
+	if mf > hurwitzDirectMax || near <= 0 || s*float64(1-e) > 7e6 {
 		return hurwitzNegFar(s, q, mf, odd)
 	}
 	return hurwitzDirect(s, q)

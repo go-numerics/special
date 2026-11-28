@@ -205,7 +205,7 @@ func TestHurwitzNegQAccuracy(t *testing.T) {
 			sc, _ := scale.Float64()
 			err, _ := bigf().Sub(bigf().SetFloat64(got), val).Float64()
 			err = math.Abs(err)
-			bound := 2*ulpOf(want) + 0x1p-72*sc
+			bound := float64(2*ulpOf(want)) + float64(0x1p-72*sc)
 			if !(err <= bound) {
 				t.Errorf("HurwitzZeta(%d, %v) = %v, want %v: error %g > bound %g", s, q, got, want, err, bound)
 			}
@@ -214,8 +214,8 @@ func TestHurwitzNegQAccuracy(t *testing.T) {
 				if sc < 4*math.Abs(want) { // no cancellation
 					worstRel = math.Max(worstRel, r)
 				}
-				worstCancel = math.Max(worstCancel, err/(0x1p-72*sc+ulpOf(want)))
-				if m := math.Ceil(-q); m > hurwitzDirectMax && math.Abs(want) < 0x1p-20*sc {
+				worstCancel = math.Max(worstCancel, err/bound)
+				if m := math.Ceil(-q); m > hurwitzDirectMax && math.Abs(want) < float64(0x1p-20*sc) {
 					worstScale = math.Max(worstScale, err/sc)
 				}
 			}
@@ -240,6 +240,8 @@ func TestHurwitzNegQOverflow(t *testing.T) {
 		{20000001, -1e6 - 0.25, math.Inf(-1)},  // a = 1/4 < f: (-1)^s Inf
 		{20000001, -1e6 - 0.75, math.Inf(1)},   // f = 1/4 < a
 		{2e7, -1e6 - 0.25, math.Inf(1)},        // even: both signs +
+		{2, -1e-300, math.Inf(1)},              // 1+q rounds to 1: near = 0
+		{3, -1e-300, math.Inf(-1)},             // q^-3 = -1e900
 		{2e7, -0x1p51 - 0.5, math.Inf(1)},      // far range
 		{20000001, -0x1p51 - 0.5, 0},           // far range, f = a, odd
 		{20000001, -1e12 - 0.25, math.Inf(-1)}, // far range
