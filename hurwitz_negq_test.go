@@ -164,7 +164,7 @@ func bigHurwitzNeg(s int, q float64) (val, scale *big.Float) {
 		}
 		return val, scale
 	}
-	d := bigNegSumFinite(s, a, int(m))
+	d := bigNegSumFinite(s, a, int64(m))
 	if sign < 0 {
 		d.Neg(d)
 	}
@@ -179,22 +179,25 @@ func bigHurwitzNeg(s int, q float64) (val, scale *big.Float) {
 // after w = 200+s explicit terms. It does not use the shift identity of
 // hurwitzNegFar (it never evaluates a ζ(s, ·) at 1-q): the cross-check against
 // the direct sum is TestHurwitzNegQOracle.
-func bigNegSumFinite(s int, a *big.Float, m int) *big.Float {
+//
+// m is an int64: it reaches 2^52, beyond int on 32-bit targets (386, arm),
+// where int(m) wrapped and the oracle, not the library, was wrong.
+func bigNegSumFinite(s int, a *big.Float, m int64) *big.Float {
 	oracleOnce.Do(oracleInit)
-	w := 200 + s
+	w := int64(200 + s)
 	if m <= w {
 		sum := bigf()
-		for i := 0; i < m; i++ {
-			sum.Add(sum, bigPowNeg(bigf().Add(a, bigf().SetInt64(int64(i))), s))
+		for i := int64(0); i < m; i++ {
+			sum.Add(sum, bigPowNeg(bigf().Add(a, bigf().SetInt64(i)), s))
 		}
 		return sum
 	}
 	sum := bigf()
-	for i := 0; i < w; i++ {
-		sum.Add(sum, bigPowNeg(bigf().Add(a, bigf().SetInt64(int64(i))), s))
+	for i := int64(0); i < w; i++ {
+		sum.Add(sum, bigPowNeg(bigf().Add(a, bigf().SetInt64(i)), s))
 	}
-	xw := bigf().Add(a, bigf().SetInt64(int64(w)))
-	xm := bigf().Add(a, bigf().SetInt64(int64(m)))
+	xw := bigf().Add(a, bigf().SetInt64(w))
+	xm := bigf().Add(a, bigf().SetInt64(m))
 	sm1 := bigf().SetInt64(int64(s - 1))
 	sum.Add(sum, bigf().Quo(bigf().Sub(bigPowNeg(xw, s-1), bigPowNeg(xm, s-1)), sm1))
 	sum.Add(sum, bigf().Quo(bigf().Sub(bigPowNeg(xw, s), bigPowNeg(xm, s)), bigf().SetInt64(2)))
@@ -226,7 +229,7 @@ func TestHurwitzNegQOracle(t *testing.T) {
 				for i := 0; i < m; i++ {
 					direct.Add(direct, bigPowNeg(bigf().Add(a, bigf().SetInt64(int64(i))), s))
 				}
-				got := bigNegSumFinite(s, a, m)
+				got := bigNegSumFinite(s, a, int64(m))
 				diff := bigf().Sub(got, direct)
 				if diff.Sign() != 0 && diff.MantExp(nil)-direct.MantExp(nil) > -150 {
 					t.Errorf("s=%d f=%g m=%d: finite EM and direct sum differ by 2^%d relative", s, f, m, diff.MantExp(nil)-direct.MantExp(nil))
