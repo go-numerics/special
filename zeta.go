@@ -489,7 +489,10 @@ func hurwitzAny(s, q float64) scaled {
 // Algorithm: ψ⁽ⁿ⁾(x) = (-1)^(n+1) n! ζ(n+1, x) (DLMF 25.11.12), with ζ from
 // the double-double Euler–Maclaurin summation and n! in double-double, the
 // two combined as scaled values so that the product overflows only when
-// the result does.
+// the result does. From n = 600000 (polygammaHugeN), where n! and x^-(n+1)
+// leave the range of the scaled exponential, the product is formed from
+// log n! - (n+1) log x in double-double (polygammaHuge): ±Inf or ±0 outside
+// the narrow band of x near n/e where the result is finite, never NaN.
 func Polygamma(n int, x float64) float64 {
 	switch {
 	case n < 0 || math.IsNaN(x) || math.IsInf(x, -1):
@@ -512,7 +515,16 @@ func Polygamma(n int, x float64) float64 {
 	if n == 1 && x < -10 {
 		return trigammaReflect(x)
 	}
+	if n >= polygammaHugeN {
+		return polygammaHuge(n, x)
+	}
 	h := hurwitzAny(float64(n)+1, x)
+	if math.IsInf(h.m.Hi, 0) {
+		// ζ overflowed the exponential's range (|(n+1) log x| > 1e7, or the
+		// nearest pole's power): n! >= 1 cannot bring it back, and 0·Inf in
+		// the product below would be NaN.
+		return float64(sign * h.m.Hi)
+	}
 	var f scaled
 	if n <= 170 {
 		// n! as a normalised mantissa so that the product below cannot
@@ -526,6 +538,71 @@ func Polygamma(n int, x float64) float64 {
 	}
 	m := dd.Mul(h.m, f.m)
 	return float64(sign * math.Ldexp(m.Float(), h.e+f.e))
+}
+
+// polygammaHugeN is the order from which Polygamma uses polygammaHuge. Below
+// it log n! < 7.5e6, so n! and every x^-(n+1) that can matter (a finite
+// result needs (n+1) log x within 745 of log n!) stay inside the 1e7 range
+// of dd.ExpMant; beyond, n! no longer does (ExpMant answers +Inf, and the
+// product with a 0 or an Inf of hurwitzPos was NaN) and hurwitzPos loses
+// x^-(n+1) of the very x that give a finite result.
+const polygammaHugeN = 600000
+
+// polygammaHuge returns ψ⁽ⁿ⁾(x) = (-1)^(n+1) n! ζ(s, x), s = n+1, for
+// n >= polygammaHugeN, x > -Inf not a pole, x < +Inf, in the logarithmic
+// domain, since the factors fall outside float64 and ExpMant.
+//
+//   - x < 0: the term of the nearest pole, at distance at most 1/2, is at
+//     least 2^s, times n! > 1: ±Inf, its sign that of the term ((-1)^s for
+//     the pole below x, + above), except for odd s and x = -(m - 1/2) where
+//     the terms cancel in pairs and ζ(s, x) = ζ(s, 1-x) (see hurwitzAny).
+//   - x > 0: ζ(s, x) = x^-s Z with 1 <= Z <= 1 + x/(s-1) (the tail Σ_{k>=1}
+//     is at most the integral of t^-s from x), so the result is exp(Λ) Z with
+//     Λ = log n! - s log x in double-double. Outside
+//     -760 - log(1 + x/(s-1)) < Λ < 1000 it is ±0 or ±Inf (x <= 1 always
+//     gives Λ > log n! > 1000). Inside, x is within a factor exp(±1500/s) of
+//     n/e, so x/(x+k) falls like exp(-e k), and Z = 1 + Σ_{k>=1} (x/(x+k))^s
+//     is summed until its terms fall below 2^-90, about thirty terms. (The
+//     lower test and the exit at 2^-90 are speed only: without them the same
+//     value comes out of up to 1000 more terms.)
+func polygammaHuge(n int, x float64) float64 {
+	s := float64(n) + 1
+	sign := 1.0 // (-1)^(n+1) = (-1)^s
+	if n%2 == 0 {
+		sign = -1
+	}
+	if x < 0 {
+		if math.Mod(s, 2) != 0 && x == math.Trunc(x)-0.5 {
+			x = 1 - x
+		} else {
+			mf := math.Ceil(-x)
+			f := sumDD(x, mf)
+			a := sumDD(-x, -(mf - 1))
+			if f.Hi < a.Hi || (f.Hi == a.Hi && f.Lo <= a.Lo) {
+				return float64(sign * math.Inf(1)) // ζ = +Inf (the pole above is nearer)
+			}
+			return math.Inf(1) // ζ = (-1)^s Inf, times sign
+		}
+	}
+	lx := logDD(dd.F(x))
+	l0 := dd.Sub(logGammaPos(s), dd.MulF(lx, s))
+	if l0.Hi > 1000 {
+		return float64(sign * math.Inf(1))
+	}
+	if l0.Hi+logDD(dd.F(1+x/(s-1))).Hi < -760 {
+		return math.Copysign(0, sign)
+	}
+	z := dd.F(1)
+	for k := 1.0; k < 1000; k++ {
+		d := dd.Sub(logDD(dd.AddF(dd.F(x), k)), lx)
+		m, e := dd.ExpMant(dd.MulF(d, -s))
+		if m.Hi == 0 || e < -90 {
+			break
+		}
+		z = dd.Add(z, dd.Ldexp(m, e))
+	}
+	m, e := dd.ExpMant(l0)
+	return float64(sign * math.Ldexp(dd.Mul(z, m).Float(), e))
 }
 
 // polygamma1 is Polygamma(1, x) (the scalar function behind TrigammaTo).
