@@ -280,8 +280,10 @@ func TestHurwitzNegQAccuracy(t *testing.T) {
 			if !(err <= bound) {
 				t.Errorf("HurwitzZeta(%d, %v) = %v, want %v: error %g > bound %g", s, q, got, want, err, bound)
 			}
-			// a wrong sign or a lost (0) result is an error larger than the
-			// bound whenever the true value is: 2*bound separates them
+			// a wrong sign or a lost (0) result where the true value exceeds
+			// 2*bound. It does NOT guard the half-integer case (true values
+			// there sit far below the bound): TestHurwitzZetaHalfIntegerOddS
+			// in hurwitz_half_test.go alone protects it.
 			if math.Abs(want) > 2*bound && (got == 0 || math.Signbit(got) != math.Signbit(want)) {
 				t.Errorf("HurwitzZeta(%d, %v) = %v, want %v: wrong sign or lost result", s, q, got, want)
 			}
