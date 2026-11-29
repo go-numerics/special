@@ -49,8 +49,8 @@ func TestLogBetaSmallResult(t *testing.T) {
 	}
 	got := 0
 	for i := 0; i < draws && got < n; i++ {
-		a := math.Exp(rng.Float64()*10 - 5)
-		b := math.Exp(rng.Float64()*14 - 5)
+		a := math.Exp(float64(rng.Float64()*10) - 5)
+		b := math.Exp(float64(rng.Float64()*14) - 5)
 		if math.Abs(LogBeta(a, b)) >= 0.5 {
 			continue
 		}
@@ -68,7 +68,7 @@ func TestLogBetaSmallResult(t *testing.T) {
 			continue
 		}
 		for i := 0; i < 200; i++ {
-			mid := 0.5 * (lo + hi)
+			mid := float64(0.5 * (lo + hi))
 			if LogBeta(lo, b)*LogBeta(mid, b) > 0 {
 				lo = mid
 			} else {
@@ -76,7 +76,7 @@ func TestLogBetaSmallResult(t *testing.T) {
 			}
 		}
 		for _, d := range []float64{3e-2, 1e-2, 3e-3, 1e-3, 3e-4, 1e-4, -1e-4, -3e-4, -1e-3, -3e-3, -1e-2, -3e-2} {
-			check(lo*(1+d), b)
+			check(float64(lo*(1+d)), b)
 		}
 		// Closer than that, the result's own absolute error (about 1e-23)
 		// is above half an ulp: only the absolute bound is asserted.
