@@ -42,6 +42,10 @@
   {"file": "kv_fast.go", "func": "kvAsymPair", "mode": "boundary", "verdict": "SURVIVED", "text": "at > prev  [> to >=]",
    "reason": "Equality of two consecutive computed terms of the series, in absolute value and nonzero, is a coincidence no input reaches; the growth test stops a diverging series, and at equality the series neither converges faster nor slower than one step later. Zero terms (half-integer orders) end the loop at once through done."}
 ,
+  {"file": "jv_half_fast.go", "func": "jvHalfSinCos", "mode": "boundary", "verdict": "SURVIVED", "text": "k <= 15  [<= to <]",
+   "reason": "Equivalent within the stated bound: the last Taylor term, z^31/31! for |z| <= pi/4 + 2^-20, is below 2^-110, far under the double-double rounding of the sum, so omitting it changes no result by one ulp (TestJvHalfFastOracle holds the 0.55 ulp bound)."},
+  {"file": "jv_half_fast.go", "func": "jvHalfFast", "mode": "boundary", "verdict": "SURVIVED", "text": "eF <= float64(hankelAccept*math.Abs(F.Hi))  [<= to <]",
+   "reason": "Unreachable edge: equality of the computed error bound with 2^-56 |F| is a coincidence of two float64 values; at equality the certificate is exactly at its stated limit, which the 0.55 ulp bound absorbs. The deletion of the test is held (TestJvHalfFastGuards, the 3 pi point)."},
   {"file": "i_fast.go", "func": "ivAsymSum", "mode": "boundary", "verdict": "SURVIVED", "text": "bound <= float64(0x1p-57*math.Abs(uh))  [<= to <]",
    "reason": "Unreachable edge: equality of two computed float64 values is a coincidence. At equality the rounding of the terms is exactly 2^-57 of the sum, the stated limit of the certificate, which the 0.6 ulp bound absorbs. The deletion of the test is held (TestIvFastOracle, the fixtures)."},
   {"file": "i_fast.go", "func": "ivAsymSum", "mode": "boundary", "verdict": "SURVIVED", "text": "at <= prev  [<= to <]",

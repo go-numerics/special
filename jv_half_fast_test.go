@@ -118,8 +118,32 @@ func TestJvHalfFastGuards(t *testing.T) {
 		{0.5, 0x1p501, "x beyond hankelMaxX"},
 		{0.5, 3 * math.Pi, "|F| about 1e-16: too small to certify"},
 	} {
-		if _, ok := jvHalfFast(c.v, c.x); ok {
+		if ok, panicked := jvHalfTry(c.v, c.x); panicked {
+			t.Errorf("jvHalfFast(%v, %v) panicked; it must decline: %s", c.v, c.x, c.why)
+		} else if ok {
 			t.Errorf("jvHalfFast(%v, %v) answered; it must decline: %s", c.v, c.x, c.why)
 		}
 	}
+	// The inclusive edges answer: |v| = hankelMaxOrder + 1/2 and x = jvHalfMinX
+	// (the exclusive edge, x = hankelMaxX, declines above).
+	for _, c := range []struct{ v, x float64 }{{40.5, 100}, {-40.5, 100}, {0.5, jvHalfMinX}, {2.5, jvHalfMinX}, {0.5, hankelMaxX / 2}} {
+		if ok, panicked := jvHalfTry(c.v, c.x); panicked || !ok {
+			t.Errorf("jvHalfFast(%v, %v): ok=%v panicked=%v; it must answer", c.v, c.x, ok, panicked)
+		}
+	}
+	if ok, panicked := jvHalfTry(0.5, hankelMaxX); ok || panicked {
+		t.Errorf("jvHalfFast(0.5, hankelMaxX): ok=%v panicked=%v; it must decline", ok, panicked)
+	}
+}
+
+// jvHalfTry reports a panic as a value, so that a deleted guard is caught by an
+// assertion and not by a crash that happens to stop the suite.
+func jvHalfTry(v, x float64) (ok, panicked bool) {
+	defer func() {
+		if recover() != nil {
+			panicked = true
+		}
+	}()
+	_, ok = jvHalfFast(v, x)
+	return ok, false
 }
