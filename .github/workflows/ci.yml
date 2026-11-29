@@ -65,7 +65,10 @@ jobs:
           # go tool cover's total is rounded to one decimal (99.95 reads 100.0);
           # covblocks counts the blocks the profile never entered (exit 1 if
           # any, exit 2 on an empty or unreadable profile).
-          go run github.com/go-fleettools/fleettools/cmd/covblocks@v0.104.0 cover.out
+          # Pinned by tools/go.mod (a tool directive), never `go run pkg@version`:
+          # that form looks up the module's LATEST version for deprecation
+          # notices and failed on a fresh tag (sum.golang.org 404).
+          go -C tools tool covblocks ../cover.out
 
   arch-native:
     name: arch ${{ matrix.label }}
@@ -276,4 +279,6 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: 1.27.3
-      - run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+      # govulncheck is a tool directive of tools/go.mod (version pinned there);
+      # `go tool -n` prints the built binary, which then scans the ROOT module.
+      - run: '"$(go -C tools tool -n govulncheck)" ./...'
