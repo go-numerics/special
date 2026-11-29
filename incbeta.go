@@ -215,6 +215,17 @@ func ibetaLogABeta(a, b float64) dd.DD {
 	if a < 0x1p-60 && a < 0x1p-60*b {
 		return dd.Sub(igamLog1pDD(gamma1pm1(a)), dd.MulF(digammaPos(b), a))
 	}
+	if a < 1 && b <= lbetaHPMax && (a < 1e-3 || b < 1e-3) {
+		// log(a B) is near 0 (about a/b + b/a ...) while log a and log B
+		// are each of order log(1/min(a, b)): ibetaLogBeta's 2^-62
+		// absolute error would be a relative error of that size in log I
+		// (and hence in the upper tail 1 - I of the inverse). Form it as
+		// log Γ(1+a) + log Γ(b) - log Γ(a+b) instead, from the 1e-23
+		// logGammaHP of LogBeta and the accurate Γ(1+a).
+		s := sumDD(a, b)
+		ls := dd.AddF(logGammaHP(s.Hi), float64(Digamma(s.Hi)*s.Lo))
+		return dd.Sub(dd.Add(igamLog1pDD(gamma1pm1(a)), logGammaHP(b)), ls)
+	}
 	return dd.Add(dd.LogAccurate(a), ibetaLogBeta(a, b))
 }
 

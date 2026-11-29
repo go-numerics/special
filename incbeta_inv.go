@@ -27,7 +27,13 @@ import (
 // power series (TOMS 708's BPSER), since the root then depends on log T to
 // within a factor 1/a.
 //
-// Limitation: when a parameter is far below 1e-3 (a or b ~ 1e-20 down to
+// For a or b in [1e-8, 1e-3] the root is within 5 ulp of the exact one
+// (measured maximum 4.2 on a 25416-point grid against mpmath, internal/
+// ibetasweep and tools/ibetaroot); log(a B(a, b)) is formed from
+// log Γ(1+a) + log Γ(b) - log Γ(a+b) (ibetaLogABeta) so that the upper tail
+// 1 - I, of order a or b there, keeps its relative accuracy.
+//
+// Limitation: when a parameter is far below 1e-8 (a or b ~ 1e-20 down to
 // 1e-300), I_x(a, b) is flat to within 2^-100 over most of (0, 1) — it is
 // b/(a+b) up to factors x^a and (1-x)^b — and the float64 root can depend
 // on digits beyond double-double: the result may then be far from the
