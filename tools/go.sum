@@ -3,6 +3,8 @@ github.com/go-fleettools/fleettools v0.104.0 h1:X6AOD4LUSDNQAu7Zrj1ebjGX5keBozog
 github.com/go-fleettools/fleettools v0.104.0/go.mod h1:lhkDgvpzxCdNzFC8UL7wzTwR+O6qjMXvAMX//evz2Lw=
 github.com/go-fleettools/mutate v0.8.0 h1:ExlMoHuHTlUOunniGxrXIzV/MNIeTQ5lmOmEIPbkGt0=
 github.com/go-fleettools/mutate v0.8.0/go.mod h1:339O21R2zh+0LlkCpFdOfCtmCXJAJf/yLhaz39nUQoE=
+github.com/go-simd/floats v0.25.0 h1:UYr18CoPWaNBU3kyTXoYSo67OXdC7OvX7jNkUqZzvic=
+github.com/go-simd/floats v0.25.0/go.mod h1:Aq5a6oY5pUqm9Hpi+iV2nrNmaaUb0rwHvUHIerXWSvA=
 github.com/google/go-cmdtest v0.4.1-0.20220921163831-55ab3332a786 h1:rcv+Ippz6RAtvaGgKxc+8FQIpxHgsF+HBzPyYL2cyVU=
 github.com/google/go-cmdtest v0.4.1-0.20220921163831-55ab3332a786/go.mod h1:apVn/GCasLZUVpAJ6oWAuyP7Ne7CEsQbTnc0plM3m+o=
 github.com/google/go-cmp v0.6.0 h1:ofyhxvXcZhMsU5ulbFiLKl/XBFqE1GSq7atu8tAmTRI=
