@@ -61,6 +61,7 @@ func jvHalfFast(v, x float64) (r float64, ok bool) {
 	if n != math.Trunc(n) || av > hankelMaxOrder+0.5 || !(x >= jvHalfMinX && x < hankelMaxX) {
 		return 0, false
 	}
+	hankelOnce.Do(initHankel)
 	two := float64(2 * av) // exact
 	invx := dd.Div(dd.F(1), dd.F(x))
 	u := dd.F(1)
