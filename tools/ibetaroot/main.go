@@ -24,10 +24,10 @@ const expr = `(lambda I: (lambda d: d/(I(yh)-I(y)) if d >= 0 else d/(I(y)-I(yl))
 
 func bf(x float64) *big.Float { return new(big.Float).SetPrec(64).SetFloat64(x) }
 
-func main() { os.Exit(run(os.Stdin, os.Stdout, os.Stderr)) }
+func main() { os.Exit(run(os.Stdin, os.Stdout, os.Stderr, mporacle.Start)) }
 
-func run(in io.Reader, out, errw io.Writer) int {
-	o, err := mporacle.Start()
+func run(in io.Reader, out, errw io.Writer, start func() (*mporacle.Oracle, error)) int {
+	o, err := start()
 	if err != nil {
 		fmt.Fprintln(errw, err)
 		return 1
