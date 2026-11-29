@@ -3,6 +3,7 @@ package special
 import (
 	"math"
 	"math/big"
+	"sync"
 
 	"github.com/go-numerics/special/dd"
 )
@@ -97,7 +98,12 @@ var (
 	hankelC3, hankelC4 dd.DD
 )
 
-func init() {
+// hankelOnce guards initHankel: the tables are built from math/big on the
+// first call of a Hankel-based kernel (hankelFastL, hankelSinCos, jvHalfFast),
+// not at program start, which cost about 1e4 allocations.
+var hankelOnce sync.Once
+
+func initHankel() {
 	for k := range hankelInvK {
 		if k > 0 {
 			hankelInvK[k] = 1 / float64(k)
@@ -144,6 +150,7 @@ func init() {
 //
 // the Taylor series to z^21 and z^20 (the next terms are below 2^-70).
 func hankelSinCos(z dd.DD) (sh, sl, ch, cl float64) {
+	hankelOnce.Do(initHankel)
 	zh, zl := z.Hi, z.Lo
 	zz, ze := dd.TwoProd(zh, zh)
 	zzl := ze // zh*zh = zz + zze exactly; zl enters through the derivative terms only
@@ -196,6 +203,7 @@ func hankelCertified(eF, f float64) bool {
 // capped at maxL <= hankelMaxL (a test lowers it to hold the cap from both
 // sides) and l, the number of pairs the answer used.
 func hankelFastL(v, x float64, wantY bool, maxL int) (r, e float64, l int, ok bool) {
+	hankelOnce.Do(initHankel)
 	av := math.Abs(v)
 	if !(x > hankelMinX && x < hankelMaxX && av <= hankelMaxOrder) {
 		return 0, 0, 0, false

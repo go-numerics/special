@@ -146,7 +146,7 @@ func Gamma(x float64) float64 {
 // callers that need a double-double and for 0 < x < 1.
 
 // gamma1pEst holds the pieces of gamma1pPieces on [0, 1] (degrees <= 15).
-var gamma1pEst = estPieces(gamma1pPieces[2:])
+var gamma1pEst = lazyEst{build: func() []estPiece { return estPieces(gamma1pPieces[2:]) }}
 
 // logGammaLargeHL returns log Γ(x) = (x - 1/2) log x - x + log sqrt(2π) +
 // S(x) (DLMF 5.11.1) as hi + lo for x >= 10 (lo not normalised, below
@@ -234,7 +234,7 @@ func gammaLargeStirling(x float64) float64 {
 // gamma1pHL returns Γ(1+t) as hi + lo for 0 <= t <= 1: 1 + t(t-1)F(t)
 // with F from the fitted pieces and t(t-1) exact.
 func gamma1pHL(t float64) (hi, lo float64) {
-	fh, fl := gamma1pEst[min(int(t*4), 3)].eval(t)
+	fh, fl := gamma1pEst.get()[min(int(t*4), 3)].eval(t)
 	// u = t - 1 exactly (TwoSum), p = u t, g = p F
 	uh := t - 1
 	bb := uh - t

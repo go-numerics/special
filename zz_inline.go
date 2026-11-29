@@ -82,7 +82,7 @@ func GammaTo(ζdst, ζx []float64) {
 								var ζr7_0 float64
 								var ζr7_1 float64
 								{
-									eζ7 := &gamma1pEst[min(int(tζ6*4), 3)]
+									eζ7 := &gamma1pEst.get()[min(int(tζ6*4), 3)]
 									tζ7 := float64(tζ6)
 									var hiζ7 float64
 									_ = hiζ7
@@ -144,7 +144,7 @@ func GammaTo(ζdst, ζx []float64) {
 							var ζr9_0 float64
 							var ζr9_1 float64
 							{
-								eζ9 := &gamma1pEst[min(int(tζ8*4), 3)]
+								eζ9 := &gamma1pEst.get()[min(int(tζ8*4), 3)]
 								tζ9 := float64(tζ8)
 								var hiζ9 float64
 								_ = hiζ9
@@ -358,7 +358,7 @@ func DigammaTo(ζdst, ζx []float64) {
 						var ζr18_0 float64
 						var ζr18_1 float64
 						{
-							eζ18 := &digammaMidEst[iζ17]
+							eζ18 := &digammaMidEst.get()[iζ17]
 							tζ18 := float64(xζ17)
 							tlζ18 := float64(0)
 							var hiζ18 float64
@@ -403,7 +403,7 @@ func DigammaTo(ζdst, ζx []float64) {
 					var ζr19_0 float64
 					var ζr19_1 float64
 					{
-						eζ19 := &digamma1pEst[min(int(tζ17*4), 3)]
+						eζ19 := &digamma1pEst.get()[min(int(tζ17*4), 3)]
 						tζ19 := float64(tζ17)
 						var hiζ19 float64
 						_ = hiζ19
@@ -503,7 +503,7 @@ func ErfTo(ζdst, ζx []float64) {
 				var ζr20_0 float64
 				var ζr20_1 float64
 				{
-					eζ20 := &erfSmallEst[0]
+					eζ20 := &erfSmallEst.get()[0]
 					tζ20 := float64(float64(xζ0 * xζ0))
 					var hiζ20 float64
 					_ = hiζ20
@@ -543,7 +543,7 @@ func ErfTo(ζdst, ζx []float64) {
 					var ζr24_0 float64
 					var ζr24_1 float64
 					{
-						eζ24 := &erfcTabEst[min(int(4*z2ζ21), int(z2ζ21)+48)]
+						eζ24 := &erfcTabEst.get()[min(int(4*z2ζ21), int(z2ζ21)+48)]
 						tζ24 := float64(xζ21)
 						var hiζ24 float64
 						_ = hiζ24
@@ -630,7 +630,7 @@ func ErfcTo(ζdst, ζx []float64) {
 					var ζr28_0 float64
 					var ζr28_1 float64
 					{
-						eζ28 := &erfcTabEst[min(int(4*z2ζ25), int(z2ζ25)+48)]
+						eζ28 := &erfcTabEst.get()[min(int(4*z2ζ25), int(z2ζ25)+48)]
 						tζ28 := float64(xζ25)
 						var hiζ28 float64
 						_ = hiζ28
@@ -720,7 +720,7 @@ func ErfcTo(ζdst, ζx []float64) {
 					{
 						invζ29 := 1 / zhζ29
 						uζ29 := float64(invζ29 * invζ29)
-						eζ29 := &erfcxTailEst[min(int(uζ29*128), 1)]
+						eζ29 := &erfcxTailEst.get()[min(int(uζ29*128), 1)]
 						sζ29 := uζ29 - eζ29.c
 						qζ29 := &eζ29.q
 						s2ζ29 := float64(sζ29 * sζ29)
@@ -763,7 +763,7 @@ func ErfcTo(ζdst, ζx []float64) {
 					var ζr31_0 float64
 					var ζr31_1 float64
 					{
-						eζ31 := &erfSmallEst[0]
+						eζ31 := &erfSmallEst.get()[0]
 						tζ31 := float64(float64(xζ30 * xζ30))
 						var hiζ31 float64
 						_ = hiζ31
@@ -811,7 +811,7 @@ func ErfcTo(ζdst, ζx []float64) {
 					var ζr35_0 float64
 					var ζr35_1 float64
 					{
-						eζ35 := &erfcTabEst[min(int(4*z2ζ32), int(z2ζ32)+48)]
+						eζ35 := &erfcTabEst.get()[min(int(4*z2ζ32), int(z2ζ32)+48)]
 						tζ35 := float64(xζ32)
 						var hiζ35 float64
 						_ = hiζ35
@@ -895,7 +895,7 @@ func ErfcxTo(ζdst, ζx []float64) {
 						var ζr39_0 float64
 						var ζr39_1 float64
 						{
-							eζ39 := &erfcxEst[int((xζ36-0.5)*2)]
+							eζ39 := &erfcxEst.get()[int((xζ36-0.5)*2)]
 							tζ39 := float64(xζ36)
 							tlζ39 := float64(0)
 							var hiζ39 float64
@@ -936,7 +936,7 @@ func ErfcxTo(ζdst, ζx []float64) {
 					var ζr40_0 float64
 					var ζr40_1 float64
 					{
-						eζ40 := &erfcxTailEst[min(int(uζ36*128), 1)]
+						eζ40 := &erfcxTailEst.get()[min(int(uζ36*128), 1)]
 						tζ40 := float64(uζ36)
 						var hiζ40 float64
 						_ = hiζ40
@@ -1021,7 +1021,7 @@ func ErfcxTo(ζdst, ζx []float64) {
 					var ζr43_0 float64
 					var ζr43_1 float64
 					{
-						eζ43 := &erfSmallEst[0]
+						eζ43 := &erfSmallEst.get()[0]
 						tζ43 := float64(float64(xζ42 * xζ42))
 						var hiζ43 float64
 						_ = hiζ43
@@ -1120,7 +1120,7 @@ func ErfcxTo(ζdst, ζx []float64) {
 						var ζr49_0 float64
 						var ζr49_1 float64
 						{
-							eζ49 := &erfcxEst[int((xζ46-0.5)*2)]
+							eζ49 := &erfcxEst.get()[int((xζ46-0.5)*2)]
 							tζ49 := float64(xζ46)
 							tlζ49 := float64(0)
 							var hiζ49 float64
@@ -1161,7 +1161,7 @@ func ErfcxTo(ζdst, ζx []float64) {
 					var ζr50_0 float64
 					var ζr50_1 float64
 					{
-						eζ50 := &erfcxTailEst[min(int(uζ46*128), 1)]
+						eζ50 := &erfcxTailEst.get()[min(int(uζ46*128), 1)]
 						tζ50 := float64(uζ46)
 						var hiζ50 float64
 						_ = hiζ50
@@ -1237,7 +1237,7 @@ func ErfInvTo(ζdst, ζx []float64) {
 					var ζr52_0 float64
 					var ζr52_1 float64
 					{
-						eζ52 := &erfInvSmallEst[min(int(tζ51*8), 1)]
+						eζ52 := &erfInvSmallEst.get()[min(int(tζ51*8), 1)]
 						tζ52 := float64(tζ51)
 						tlζ52 := float64(math.FMA(pζ51, pζ51, -tζ51))
 						var hiζ52 float64
@@ -1289,7 +1289,7 @@ func ErfInvTo(ζdst, ζx []float64) {
 				_ = hiζ53
 				var loζ53 float64
 				_ = loζ53
-				eζ53 := &erfcInvDirEst[iζ53]
+				eζ53 := &erfcInvDirEst.get()[iζ53]
 				sζ53 := qζ53 - eζ53.c
 				kζ53 := &eζ53.q
 				s2ζ53 := float64(sζ53 * sζ53)
@@ -1353,7 +1353,7 @@ func ErfcInvTo(ζdst, ζx []float64) {
 					var ζr55_0 float64
 					var ζr55_1 float64
 					{
-						eζ55 := &erfInvSmallEst[min(int(tζ54*8), 1)]
+						eζ55 := &erfInvSmallEst.get()[min(int(tζ54*8), 1)]
 						tζ55 := float64(tζ54)
 						tlζ55 := float64(math.FMA(pζ54, pζ54, -tζ54))
 						var hiζ55 float64
@@ -1405,7 +1405,7 @@ func ErfcInvTo(ζdst, ζx []float64) {
 					_ = hiζ56
 					var loζ56 float64
 					_ = loζ56
-					eζ56 := &erfcInvDirEst[iζ56]
+					eζ56 := &erfcInvDirEst.get()[iζ56]
 					sζ56 := qζ56 - eζ56.c
 					kζ56 := &eζ56.q
 					s2ζ56 := float64(sζ56 * sζ56)
@@ -1546,7 +1546,7 @@ func ErfcInvTo(ζdst, ζx []float64) {
 					var ζr70_0 float64
 					var ζr70_1 float64
 					{
-						eζ70 := &erfcInvEst[int(tζ67[2])+int((uζ67-tζ67[0])*tζ67[1])]
+						eζ70 := &erfcInvEst.get()[int(tζ67[2])+int((uζ67-tζ67[0])*tζ67[1])]
 						tζ70 := float64(whζ67)
 						tlζ70 := float64(wlζ67)
 						var hiζ70 float64
@@ -1618,7 +1618,7 @@ func NdtrTo(ζdst, ζx []float64) {
 					var ζr74_0 float64
 					var ζr74_1 float64
 					{
-						eζ74 := &ndtrPosTabEst[int((xζ71+0.75)*8)]
+						eζ74 := &ndtrPosTabEst.get()[int((xζ71+0.75)*8)]
 						tζ74 := float64(xζ71)
 						var hiζ74 float64
 						_ = hiζ74
@@ -1684,7 +1684,7 @@ func NdtrTo(ζdst, ζx []float64) {
 					var ζr78_0 float64
 					var ζr78_1 float64
 					{
-						eζ78 := &ndtrNegTabEst[min(int(2*t2ζ75), int(0.5*t2ζ75)+48)]
+						eζ78 := &ndtrNegTabEst.get()[min(int(2*t2ζ75), int(0.5*t2ζ75)+48)]
 						tζ78 := float64(tζ75)
 						var hiζ78 float64
 						_ = hiζ78
@@ -1759,7 +1759,7 @@ func NdtriTo(ζdst, ζx []float64) {
 				ζdst[ζi] = float64(ndtriSlow(pζ0))
 				continue ζloop
 			}
-			eζ0 := &ndtriEst[iζ0&255]
+			eζ0 := &ndtriEst.get()[iζ0&255]
 			sζ0 := qζ0 - eζ0.c
 			kζ0 := &eζ0.q
 			s2ζ0 := float64(sζ0 * sζ0)
@@ -1803,7 +1803,7 @@ func LogNdtrTo(ζdst, ζx []float64) {
 				var ζr79_0 float64
 				var ζr79_1 float64
 				{
-					eζ79 := &logNdtrTailEst[iζ0]
+					eζ79 := &logNdtrTailEst.get()[iζ0]
 					tζ79 := float64(-xζ0)
 					var hiζ79 float64
 					_ = hiζ79
@@ -1913,7 +1913,7 @@ func LogitTo(ζdst, ζx []float64) {
 				ζdst[ζi] = float64(logitTail(pζ0))
 				continue ζloop
 			}
-			eζ0 := &logitEst[iζ0&255]
+			eζ0 := &logitEst.get()[iζ0&255]
 			sζ0 := qζ0 - eζ0.c
 			kζ0 := &eζ0.q
 			s2ζ0 := float64(sζ0 * sζ0)
@@ -2059,7 +2059,7 @@ func ZetaTo(ζdst, ζx []float64) {
 						var ζr84_0 float64
 						var ζr84_1 float64
 						{
-							eζ84 := &zetaTailEst[iζ83-1]
+							eζ84 := &zetaTailEst.get()[iζ83-1]
 							tζ84 := float64(sζ83)
 							var hiζ84 float64
 							_ = hiζ84
@@ -2163,7 +2163,7 @@ func ZetaTo(ζdst, ζx []float64) {
 					var ζr89_0 float64
 					var ζr89_1 float64
 					{
-						eζ89 := &zetaEst[min(int((sζ88+1)*2), len(zetaEst)-1)]
+						eζ89 := &zetaEst.get()[min(int((sζ88+1)*2), len(zetaEst.get())-1)]
 						tζ89 := float64(sζ88)
 						var hiζ89 float64
 						_ = hiζ89
@@ -2365,7 +2365,7 @@ func BetaTo(ζdst, ζa, ζb []float64, ζsa, ζsb int) {
 											var ζr103_0 float64
 											var ζr103_1 float64
 											{
-												eζ103 := &gamma1pEst[min(int(tζ102*4), 3)]
+												eζ103 := &gamma1pEst.get()[min(int(tζ102*4), 3)]
 												tζ103 := float64(tζ102)
 												var hiζ103 float64
 												_ = hiζ103
@@ -2427,7 +2427,7 @@ func BetaTo(ζdst, ζa, ζb []float64, ζsa, ζsb int) {
 										var ζr105_0 float64
 										var ζr105_1 float64
 										{
-											eζ105 := &gamma1pEst[min(int(tζ104*4), 3)]
+											eζ105 := &gamma1pEst.get()[min(int(tζ104*4), 3)]
 											tζ105 := float64(tζ104)
 											var hiζ105 float64
 											_ = hiζ105
@@ -2501,7 +2501,7 @@ func BetaTo(ζdst, ζa, ζb []float64, ζsa, ζsb int) {
 								var ζr107_0 float64
 								var ζr107_1 float64
 								{
-									eζ107 := &gamma1pEst[min(int(tζ106*4), 3)]
+									eζ107 := &gamma1pEst.get()[min(int(tζ106*4), 3)]
 									tζ107 := float64(tζ106)
 									var hiζ107 float64
 									_ = hiζ107
@@ -2585,7 +2585,7 @@ func BetaTo(ζdst, ζa, ζb []float64, ζsa, ζsb int) {
 											var ζr115_0 float64
 											var ζr115_1 float64
 											{
-												eζ115 := &gamma1pEst[min(int(tζ114*4), 3)]
+												eζ115 := &gamma1pEst.get()[min(int(tζ114*4), 3)]
 												tζ115 := float64(tζ114)
 												var hiζ115 float64
 												_ = hiζ115
@@ -2647,7 +2647,7 @@ func BetaTo(ζdst, ζa, ζb []float64, ζsa, ζsb int) {
 										var ζr117_0 float64
 										var ζr117_1 float64
 										{
-											eζ117 := &gamma1pEst[min(int(tζ116*4), 3)]
+											eζ117 := &gamma1pEst.get()[min(int(tζ116*4), 3)]
 											tζ117 := float64(tζ116)
 											var hiζ117 float64
 											_ = hiζ117
@@ -2721,7 +2721,7 @@ func BetaTo(ζdst, ζa, ζb []float64, ζsa, ζsb int) {
 								var ζr119_0 float64
 								var ζr119_1 float64
 								{
-									eζ119 := &gamma1pEst[min(int(tζ118*4), 3)]
+									eζ119 := &gamma1pEst.get()[min(int(tζ118*4), 3)]
 									tζ119 := float64(tζ118)
 									var hiζ119 float64
 									_ = hiζ119
@@ -2814,7 +2814,7 @@ func BetaTo(ζdst, ζa, ζb []float64, ζsa, ζsb int) {
 													var ζr130_0 float64
 													var ζr130_1 float64
 													{
-														eζ130 := &gamma1pEst[min(int(tζ129*4), 3)]
+														eζ130 := &gamma1pEst.get()[min(int(tζ129*4), 3)]
 														tζ130 := float64(tζ129)
 														var hiζ130 float64
 														_ = hiζ130
@@ -2876,7 +2876,7 @@ func BetaTo(ζdst, ζa, ζb []float64, ζsa, ζsb int) {
 												var ζr132_0 float64
 												var ζr132_1 float64
 												{
-													eζ132 := &gamma1pEst[min(int(tζ131*4), 3)]
+													eζ132 := &gamma1pEst.get()[min(int(tζ131*4), 3)]
 													tζ132 := float64(tζ131)
 													var hiζ132 float64
 													_ = hiζ132
@@ -2950,7 +2950,7 @@ func BetaTo(ζdst, ζa, ζb []float64, ζsa, ζsb int) {
 										var ζr134_0 float64
 										var ζr134_1 float64
 										{
-											eζ134 := &gamma1pEst[min(int(tζ133*4), 3)]
+											eζ134 := &gamma1pEst.get()[min(int(tζ133*4), 3)]
 											tζ134 := float64(tζ133)
 											var hiζ134 float64
 											_ = hiζ134
@@ -3176,7 +3176,7 @@ func BetaTo(ζdst, ζa, ζb []float64, ζsa, ζsb int) {
 										var ζr148_0 float64
 										var ζr148_1 float64
 										{
-											eζ148 := &gamma1pEst[min(int(tζ147*4), 3)]
+											eζ148 := &gamma1pEst.get()[min(int(tζ147*4), 3)]
 											tζ148 := float64(tζ147)
 											var hiζ148 float64
 											_ = hiζ148
@@ -3238,7 +3238,7 @@ func BetaTo(ζdst, ζa, ζb []float64, ζsa, ζsb int) {
 									var ζr150_0 float64
 									var ζr150_1 float64
 									{
-										eζ150 := &gamma1pEst[min(int(tζ149*4), 3)]
+										eζ150 := &gamma1pEst.get()[min(int(tζ149*4), 3)]
 										tζ150 := float64(tζ149)
 										var hiζ150 float64
 										_ = hiζ150
@@ -3312,7 +3312,7 @@ func BetaTo(ζdst, ζa, ζb []float64, ζsa, ζsb int) {
 							var ζr152_0 float64
 							var ζr152_1 float64
 							{
-								eζ152 := &gamma1pEst[min(int(tζ151*4), 3)]
+								eζ152 := &gamma1pEst.get()[min(int(tζ151*4), 3)]
 								tζ152 := float64(tζ151)
 								var hiζ152 float64
 								_ = hiζ152
