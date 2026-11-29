@@ -113,7 +113,7 @@ func TestJvHalfFastGuards(t *testing.T) {
 		{0.25, 5, "not a half-integer"},
 		{-0.75, 5, "not a half-integer"},
 		{41.5, 30, "order above the Hankel table"},
-		{40.5, 1.5, "the terms grow (sum above 2^20)"},
+		{40.5, 1.5, "the terms grow: the certificate fails"},
 		{2.5, 0.5, "x below jvHalfMinX"},
 		{0.5, 0x1p501, "x beyond hankelMaxX"},
 		{0.5, 3 * math.Pi, "|F| about 1e-16: too small to certify"},

@@ -25,13 +25,12 @@ import (
 // answer is certified: the bound of the error of F = P cos w - Q sin w, in
 // units of a, is 2^-88 (1 + sum |u_k|) and must be at most 2^-56 |F|, which is
 // at most 1/8 ulp, so the result is within 0.63 ulp until |F| is about
-// 2^-30 (1e-9 of the amplitude). It also declines where the terms grow
-// (sum |u_k| > 2^20: n large against x), leaving those to the old code. It is
-// consulted only after the fast paths have declined.
+// 2^-30 (1e-9 of the amplitude). The bound grows with sum |u_k|, so it also
+// declines where the terms grow (n large against x), leaving those to the old
+// code. It is consulted only after the fast paths have declined.
 const (
-	jvHalfMinX   = 1.0
-	jvHalfMaxSum = 0x1p20
-	jvHalfErr    = 0x1p-88
+	jvHalfMinX = 1.0
+	jvHalfErr  = 0x1p-88
 )
 
 // jvHalfSinCos returns sin z and cos z for a double-double |z| <= pi/4 + 2^-20
@@ -59,7 +58,7 @@ func jvHalfSinCos(z dd.DD) (s, c dd.DD) {
 func jvHalfFast(v, x float64) (r float64, ok bool) {
 	av := math.Abs(v)
 	n := av - 0.5
-	if n != math.Trunc(n) || n < 0 || av > hankelMaxOrder+0.5 || !(x >= jvHalfMinX && x < hankelMaxX) {
+	if n != math.Trunc(n) || av > hankelMaxOrder+0.5 || !(x >= jvHalfMinX && x < hankelMaxX) {
 		return 0, false
 	}
 	two := float64(2 * av) // exact
@@ -79,9 +78,6 @@ func jvHalfFast(v, x float64) (r float64, ok bool) {
 		} else {
 			q = dd.Add(q, dd.MulF(u, sg))
 		}
-	}
-	if sum > jvHalfMaxSum {
-		return 0, false
 	}
 	// angle: w = (pi/2) (m + s), (2/pi) w = (2/pi) x - (v + 1/2) mod 4
 	qq, f := besselReduce(x)
