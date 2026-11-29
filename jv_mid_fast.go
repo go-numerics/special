@@ -3,6 +3,7 @@ package special
 import (
 	"math"
 	"math/big"
+	"sync"
 
 	"github.com/go-numerics/special/dd"
 	"github.com/go-numerics/special/internal/libm"
@@ -110,7 +111,11 @@ var (
 	jvMidStirling1 dd.DD
 )
 
-func init() {
+// jvMidOnce guards initJvMid: the tables are built from math/big on the first
+// call of jvMidLogGamma or jvMidSinCosPi, not at program start.
+var jvMidOnce sync.Once
+
+func initJvMid() {
 	fact := func(n int) *big.Int {
 		f := big.NewInt(1)
 		for i := 2; i <= n; i++ {
@@ -163,6 +168,7 @@ func init() {
 // error below 2^-68 (measured 2^-69.7: the float64 tail of Stirling's series;
 // see the header).
 func jvMidLogGamma(y float64) dd.DD {
+	jvMidOnce.Do(initJvMid)
 	h, l := dd.TwoSum(y, -0.5)
 	t := dd.Mul(dd.DD{Hi: h, Lo: l}, dd.Log(y))
 	t = dd.AddF(t, -y)
@@ -184,6 +190,7 @@ func jvMidLogGamma(y float64) dd.DD {
 // of the sum for |z| <= pi/4, in float64. The quarter turns m rotate the pair.
 // Relative error is kept next to a zero: sin z is z times a factor near 1.
 func jvMidSinCosPi(nu float64) (s, c dd.DD) {
+	jvMidOnce.Do(initJvMid)
 	m := math.Floor(float64(2*nu) + 0.5)
 	a := nu - float64(m*0.5)
 	z := dd.MulF(piDD, a)

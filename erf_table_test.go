@@ -142,18 +142,18 @@ func TestErfTablesShape(t *testing.T) {
 	// the indices stay inside the tables
 	for _, x := range []float64{0.5, 3.9999999, 4, 24.999999999, 25} {
 		z2 := float64(x * x)
-		if i := min(int(4*z2), int(z2)+48); i < 1 || i >= len(erfcTabEst) {
-			t.Errorf("erfc index %d at %v, table %d", i, x, len(erfcTabEst))
+		if i := min(int(4*z2), int(z2)+48); i < 1 || i >= len(erfcTabEst.get()) {
+			t.Errorf("erfc index %d at %v, table %d", i, x, len(erfcTabEst.get()))
 		}
 	}
 	for _, x := range []float64{0.75, 3.9999999, 5.7, 36} {
 		z2 := float64(x * x)
-		if i := min(int(2*z2), int(0.5*z2)+48); i < 1 || i >= len(ndtrNegTabEst) {
-			t.Errorf("ndtr index %d at %v, table %d", i, x, len(ndtrNegTabEst))
+		if i := min(int(2*z2), int(0.5*z2)+48); i < 1 || i >= len(ndtrNegTabEst.get()) {
+			t.Errorf("ndtr index %d at %v, table %d", i, x, len(ndtrNegTabEst.get()))
 		}
 	}
 	top := math.Nextafter(8.5, 0)
-	if i := int((top + 0.75) * 8); i >= len(ndtrPosTabEst) {
-		t.Errorf("ndtrPos index %d, table %d", i, len(ndtrPosTabEst))
+	if i := int((top + 0.75) * 8); i >= len(ndtrPosTabEst.get()) {
+		t.Errorf("ndtrPos index %d, table %d", i, len(ndtrPosTabEst.get()))
 	}
 }

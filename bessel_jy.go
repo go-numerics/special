@@ -604,7 +604,10 @@ func besselIsInt(v float64) bool {
 // a certificate answers first (jv_hankel_fast.go, within 0.63 ulp, declining
 // next to the zeros), and for 1 <= x <= 20 and a non-integer |v| <= 40.5 the
 // two power series of J_v and J_-v in double-double (jv_mid_fast.go, within
-// 0.5625 ulp, declining next to the zeros); otherwise the above.
+// 0.5625 ulp, declining next to the zeros); at a half-integer order
+// |v| <= 40.5 and x >= 1 what those decline is answered by the finite
+// spherical-Bessel sums in double-double (jv_half_fast.go, within 0.55 ulp
+// down to |J| = 1e-6 of the amplitude); otherwise the above.
 func Jv(v, x float64) float64 {
 	switch {
 	case math.IsNaN(v) || math.IsNaN(x):
@@ -636,6 +639,9 @@ func Jv(v, x float64) float64 {
 		if r, _, ok := jvMidFast(v, x, false); ok {
 			return r
 		}
+	}
+	if r, ok := jvHalfFast(v, x); ok {
+		return r
 	}
 	if v > 0 {
 		j, _ := besselJYPos(v, x, true, false)

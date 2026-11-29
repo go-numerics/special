@@ -188,8 +188,8 @@ func Zeta(s float64) float64 {
 }
 
 var (
-	zetaEst     = estPieces(zetaPieces[:])
-	zetaTailEst = estPieces(zetaTailPieces[1:]) // piece 0 has degree 17
+	zetaEst     = lazyEst{build: func() []estPiece { return estPieces(zetaPieces[:]) }}
+	zetaTailEst = lazyEst{build: func() []estPiece { return estPieces(zetaTailPieces[1:]) }} // piece 0 has degree 17
 )
 
 // zetaMidFast returns ζ(s) for -1 <= s <= 6, s != 1, as Zeta's
@@ -201,7 +201,7 @@ func zetaMidFast(s float64) float64 {
 	dl := (s - (dh - bb)) + (-1 - bb)
 	q := 1 / dh
 	ql := float64((math.FMA(-q, dh, 1) - float64(q*dl)) * q) // 1/(s-1) = q + ql
-	rh, rl := zetaEst[min(int((s+1)*2), len(zetaEst)-1)].evalShort(s)
+	rh, rl := zetaEst.get()[min(int((s+1)*2), len(zetaEst.get())-1)].evalShort(s)
 	v := q + rh // TwoSum
 	bb = v - q
 	ve := (q - (v - bb)) + (rh - bb)
@@ -217,7 +217,7 @@ func zetaTailFast(s float64) float64 {
 		g := evalPiecesDD(zetaTailPieces[:1], s)
 		gh, gl = g.Hi, g.Lo
 	} else {
-		gh, gl = zetaTailEst[i-1].eval(s)
+		gh, gl = zetaTailEst.get()[i-1].eval(s)
 	}
 	xh := float64(-s * ln2DD.Hi)
 	xl := math.FMA(-s, ln2DD.Hi, -xh) - float64(s*ln2DD.Lo)

@@ -98,11 +98,11 @@ func erfcDD(z dd.DD) dd.DD {
 // incomplete gamma and beta functions) and for the subnormal tails.
 
 var (
-	logErfcxEst     = estPieces(logErfcxPieces[:])
-	logErfcxTailEst = estPieces(logErfcxTailPieces[:])
-	erfcxEst        = estPieces(erfcxPieces[:])
-	erfcxTailEst    = estPieces(erfcxTailPieces[:])
-	erfSmallEst     = estPieces(erfSmallPieces[:])
+	logErfcxEst     = lazyEst{build: func() []estPiece { return estPieces(logErfcxPieces[:]) }}
+	logErfcxTailEst = lazyEst{build: func() []estPiece { return estPieces(logErfcxTailPieces[:]) }}
+	erfcxEst        = lazyEst{build: func() []estPiece { return estPieces(erfcxPieces[:]) }}
+	erfcxTailEst    = lazyEst{build: func() []estPiece { return estPieces(erfcxTailPieces[:]) }}
+	erfSmallEst     = lazyEst{build: func() []estPiece { return estPieces(erfSmallPieces[:]) }}
 )
 
 // erfcxHL returns erfcx(x) as hi + lo for 0.5 <= x < 1e300 (error about
@@ -112,11 +112,11 @@ var (
 // 2^-59 in G) and the quotient corrected by its FMA residual.
 func erfcxHL(x float64) (hi, lo float64) {
 	if x < 8 {
-		return erfcxEst[int((x-0.5)*2)].evalLow(x, 0)
+		return erfcxEst.get()[int((x-0.5)*2)].evalLow(x, 0)
 	}
 	inv := 1 / x
 	u := float64(inv * inv)
-	gh, gl := erfcxTailEst[min(int(u*128), 1)].evalShort(u)
+	gh, gl := erfcxTailEst.get()[min(int(u*128), 1)].evalShort(u)
 	y := float64(gh * inv)
 	r := math.FMA(-y, x, gh) + gl
 	return y, float64(r * inv)
@@ -167,7 +167,7 @@ func erfcHLmain(zh, zl float64) (hi, lo float64, k int) {
 	// erfcx(zh): estPiece.evalLow
 	var ch, cl float64
 	{
-		e := &erfcxEst[int((zh-0.5)*2)]
+		e := &erfcxEst.get()[int((zh-0.5)*2)]
 		s := zh - e.c
 		q := &e.q
 		s2 := float64(s * s)
@@ -224,7 +224,7 @@ func erfcHLtail(zh, zl float64) (hi, lo float64, k int) {
 		// erfcxHL's tail written out: G(u)/z, u = 1/z²
 		inv := 1 / zh
 		u := float64(inv * inv)
-		e := &erfcxTailEst[min(int(u*128), 1)]
+		e := &erfcxTailEst.get()[min(int(u*128), 1)]
 		s := u - e.c
 		q := &e.q
 		s2 := float64(s * s)
@@ -252,7 +252,7 @@ func erfcHLtail(zh, zl float64) (hi, lo float64, k int) {
 // erfSmallHL returns erf(x) as hi + lo for |x| <= 1/2 (x E(x²); the
 // product left unevaluated).
 func erfSmallHL(x float64) (hi, lo float64) {
-	eh, el := erfSmallEst[0].evalShort(float64(x * x))
+	eh, el := erfSmallEst.get()[0].evalShort(float64(x * x))
 	hi = float64(x * eh)
 	return hi, math.FMA(x, eh, -hi) + float64(x*el)
 }
@@ -267,7 +267,7 @@ func Erf(x float64) float64 {
 	ax := math.Abs(x)
 	switch {
 	case ax <= 0.5:
-		eh, el := erfSmallEst[0].evalShort(float64(x * x))
+		eh, el := erfSmallEst.get()[0].evalShort(float64(x * x))
 		return math.FMA(x, eh, x*el)
 	case ax < 6:
 		h, l := erfcTabHL(ax)
@@ -472,7 +472,7 @@ func LogNdtr(x float64) float64 {
 	if x <= -8 && x > -2048 {
 		// log Φ(x) = L(-x) - x²/2, L fitted (logNdtrTailPieces), x² exact
 		i := int(math.Float64bits(-x)>>49) - logNdtrTailBase
-		hh, hl := logNdtrTailEst[i].evalShort(-x)
+		hh, hl := logNdtrTailEst.get()[i].evalShort(-x)
 		sh := float64(x * x)
 		sl := math.FMA(x, x, -sh)
 		a := float64(-0.5 * sh)
@@ -505,11 +505,11 @@ func logNdtrOld(x float64) float64 {
 			default:
 				i = 5 + int((zh-4)*0.5)
 			}
-			ch, cl = logErfcxEst[i].evalLow(zh, zl)
+			ch, cl = logErfcxEst.get()[i].evalLow(zh, zl)
 		} else {
 			iz := 1 / zh
 			u := float64(iz * iz)
-			hh, hl := logErfcxTailEst[min(int(u*128), 1)].evalShort(u)
+			hh, hl := logErfcxTailEst.get()[min(int(u*128), 1)].evalShort(u)
 			// log z: logHL written out (z >= 8 is normal)
 			ixb := math.Float64bits(zh)
 			tmp := ixb - 0x3fe8000000000000

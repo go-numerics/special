@@ -19,8 +19,8 @@ import "math"
 // within about half an ulp plus the rounding of q(s) scaled by |s q(s)|/x.
 
 var (
-	erfInvSmallEst = estPieces(erfInvSmallPieces[:])
-	erfcInvEst     = estPieces(erfcInvPieces[:])
+	erfInvSmallEst = lazyEst{build: func() []estPiece { return estPieces(erfInvSmallPieces[:]) }}
+	erfcInvEst     = lazyEst{build: func() []estPiece { return estPieces(erfcInvPieces[:]) }}
 )
 
 // evalLow returns the piece's polynomial at t + tl (|tl| <= ulp(t)) as
@@ -55,7 +55,7 @@ func (e *estPiece) evalLow(t, tl float64) (hi, lo float64) {
 // erfInvSmallHL returns erfinv(p) as hi + lo for 0 <= p <= 1/2.
 func erfInvSmallHL(p float64) (hi, lo float64) {
 	t := float64(p * p) // float64(): not fused below
-	rh, rl := erfInvSmallEst[min(int(t*8), 1)].evalLow(t, math.FMA(p, p, -t))
+	rh, rl := erfInvSmallEst.get()[min(int(t*8), 1)].evalLow(t, math.FMA(p, p, -t))
 	hi = float64(p * rh)
 	return hi, math.FMA(p, rh, -hi) + float64(p*rl)
 }
@@ -84,14 +84,14 @@ func erfcInvLog(lh, ll float64) (hi, lo float64) {
 	wl := (math.FMA(-wh, wh, -s) - e) / (2 * wh) // w = sqrt(-log q) = wh + wl
 	u := wh - 0.0625                             // exact
 	t := &erfcInvIdx[int(u)]
-	return erfcInvEst[int(t[2])+int((u-t[0])*t[1])].evalLow(wh, wl)
+	return erfcInvEst.get()[int(t[2])+int((u-t[0])*t[1])].evalLow(wh, wl)
 }
 
 // erfcInvDirEst is erfcinv(q) fitted directly in q (erfcInvDirPieces, degree
 // <= 11): 8 pieces per octave of q on [2^-53, 1/2), the piece being the top
 // 15 bits of q's float64 pattern less erfcInvDirBase. No logarithm, square
 // root or division.
-var erfcInvDirEst = [erfcInvDirN]estPiece(estPieces(erfcInvDirPieces[:]))
+var erfcInvDirEst = lazyEst{build: func() []estPiece { return estPieces(erfcInvDirPieces[:]) }}
 
 const (
 	erfcInvDirBase = (1023 - 53) << 3
@@ -104,7 +104,7 @@ const (
 // bits), c0 and c1 as double-doubles and s c1 formed exactly, so that only
 // the rounding of Q(s), scaled down by s²|Q|/result < 2^-58, remains.
 func erfcInvDirHL(q float64, i uint64) (hi, lo float64) {
-	e := &erfcInvDirEst[i]
+	e := &erfcInvDirEst.get()[i]
 	s := q - e.c
 	k := &e.q
 	s2 := float64(s * s)
@@ -235,7 +235,7 @@ func Ndtri(p float64) float64 {
 	if i >= ndtriN {
 		return ndtriSlow(p)
 	}
-	e := &ndtriEst[i&255]
+	e := &ndtriEst.get()[i&255]
 	s := q - e.c // exact: q and c are in the same binade, c has 4 significant bits
 	k := &e.q
 	s2 := float64(s * s)
@@ -271,13 +271,14 @@ const (
 )
 
 // ndtriEst holds ndtriPieces, the last octave padded with the last piece.
-var ndtriEst = func() (t [256]estPiece) {
+var ndtriEst = lazyEst{build: func() []estPiece {
 	p := estPieces(ndtriPieces[:])
+	t := make([]estPiece, 256)
 	for i := range t {
 		t[i] = p[min(i, len(p)-1)]
 	}
 	return t
-}()
+}}
 
 // ndtriSlow is Ndtri outside [2^-29, 1 - 2^-29] and at the special values.
 func ndtriSlow(p float64) float64 {
