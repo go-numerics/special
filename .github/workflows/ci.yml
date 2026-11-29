@@ -34,7 +34,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
-          go-version: 1.27.3
+          go-version: 1.27.4
       - run: go version
       - run: go vet ./...
       - run: go build ./...
@@ -83,7 +83,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
-          go-version: 1.27.3
+          go-version: 1.27.4
       - run: go env GOARCH
       - name: Vet + build + run (accuracy fixtures included)
         run: |
@@ -118,7 +118,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
-          go-version: 1.27.3
+          go-version: 1.27.4
       # ⛔ `qemu-user-static` is a VIRTUAL package on Ubuntu 26.04, which
       # `ubuntu-latest` became on 2026-10-19, and apt refuses to choose between its
       # two providers:
@@ -162,7 +162,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
-          go-version: 1.27.3
+          go-version: 1.27.4
       - name: Vet + test (GOARCH=386)
         run: |
           GOARCH=386 go vet ./...
@@ -178,7 +178,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
-          go-version: 1.27.3
+          go-version: 1.27.4
       - name: go test -c (go vet on android/ios) for each go tool dist list pair
         run: |
           fail=0
@@ -210,7 +210,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
-          go-version: 1.27.3
+          go-version: 1.27.4
       - name: Allocation counts, table, public-function inventory
         working-directory: bench
         run: go test -count=1 -run TestPerf -cpu 1 .
@@ -257,11 +257,13 @@ jobs:
         with:
           # mutate v0.8.0 requires go >= 1.27.4 (GOTOOLCHAIN=local refuses 1.27.3)
           go-version: 1.27.4
-      - name: Install mutate and mutsweep v0.8.0
+      - name: Build mutate and mutsweep (tool directives of tools/go.mod, v0.8.0)
         run: |
-          GOBIN="$RUNNER_TEMP/bin" go install github.com/go-fleettools/mutate@v0.8.0
-          GOBIN="$RUNNER_TEMP/bin" go install github.com/go-fleettools/mutate/mutsweep@v0.8.0
-          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          # `go install pkg@version` does the @latest deprecation lookup too;
+          # `go tool -n` builds the pinned tool and prints its binary's path.
+          for t in mutate mutsweep; do
+            dirname "$(go -C tools tool -n "$t")" >> "$GITHUB_PATH"
+          done
       - name: Sweep the changed *_fast.go, both modes (pull request)
         if: github.event_name == 'pull_request'
         env:
@@ -278,7 +280,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
-          go-version: 1.27.3
+          go-version: 1.27.4
       # govulncheck is a tool directive of tools/go.mod (version pinned there);
       # `go tool -n` prints the built binary, which then scans the ROOT module.
       - run: '"$(go -C tools tool -n govulncheck)" ./...'

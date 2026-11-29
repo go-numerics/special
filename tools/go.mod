@@ -1,6 +1,6 @@
 module github.com/go-numerics/special/tools
 
-go 1.27.3
+go 1.27.4
 
 require (
 	github.com/spf13/cobra v1.10.2
@@ -9,6 +9,7 @@ require (
 
 require (
 	github.com/go-fleettools/fleettools v0.104.0 // indirect
+	github.com/go-fleettools/mutate v0.8.0 // indirect
 	github.com/inconshreveable/mousetrap v1.1.0 // indirect
 	github.com/spf13/pflag v1.0.10 // indirect
 	golang.org/x/mod v0.43.0 // indirect
@@ -20,5 +21,7 @@ require (
 
 tool (
 	github.com/go-fleettools/fleettools/cmd/covblocks
+	github.com/go-fleettools/mutate
+	github.com/go-fleettools/mutate/mutsweep
 	golang.org/x/vuln/cmd/govulncheck
 )
