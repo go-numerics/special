@@ -84,14 +84,19 @@ func LogBeta(a, b float64) float64 {
 		a, b = b, a
 	}
 	if a > 0 {
+		var r float64
 		if b >= 10 && b <= 1e300 {
 			h, l := logBetaHL(a, b)
-			return h + l
-		}
-		if math.IsInf(b, 1) {
+			r = h + l
+		} else if math.IsInf(b, 1) {
 			return math.Inf(-1)
+		} else {
+			r = logBetaPos(a, b).Float()
 		}
-		return logBetaPos(a, b).Float()
+		if r < 0.5 && r > -0.5 {
+			return logBetaSmall(a, b, r)
+		}
+		return r
 	}
 	return logBetaGeneral(a, b)
 }

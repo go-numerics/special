@@ -4209,6 +4209,7 @@ func LogBetaTo(ζdst, ζa, ζb []float64, ζsa, ζsb int) {
 				aζ0, bζ0 = bζ0, aζ0
 			}
 			if aζ0 > 0 {
+				var rζ0 float64
 				if bζ0 >= 10 && bζ0 <= 1e300 {
 					var ζr196_0 float64
 					var ζr196_1 float64
@@ -5058,14 +5059,18 @@ func LogBetaTo(ζdst, ζa, ζb []float64, ζsa, ζsb int) {
 					}
 				ζL196:
 					hζ0, lζ0 := ζr196_0, ζr196_1
-					ζdst[ζi] = float64(hζ0 + lζ0)
-					continue ζloop
-				}
-				if math.IsInf(bζ0, 1) {
+					rζ0 = hζ0 + lζ0
+				} else if math.IsInf(bζ0, 1) {
 					ζdst[ζi] = float64(math.Inf(-1))
 					continue ζloop
+				} else {
+					rζ0 = logBetaPos(aζ0, bζ0).Float()
 				}
-				ζdst[ζi] = float64(logBetaPos(aζ0, bζ0).Float())
+				if rζ0 < 0.5 && rζ0 > -0.5 {
+					ζdst[ζi] = float64(logBetaSmall(aζ0, bζ0, rζ0))
+					continue ζloop
+				}
+				ζdst[ζi] = float64(rζ0)
 				continue ζloop
 			}
 			ζdst[ζi] = float64(logBetaGeneral(aζ0, bζ0))
