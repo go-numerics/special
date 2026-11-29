@@ -10,7 +10,7 @@ import (
 // log B good to 2^-62 absolutely, which for the upper tail 1 - I (of order
 // 1e-4 here) is a relative error of 1e-15 and moved the root by up to 2971
 // ulp. The stated bound is 5 ulp (measured maximum 4.2 on the 25416-point
-// grid of internal/ibetasweep); these cases are within 0.54 ulp.
+// grid of tools/ibetasweep); these cases are within 0.54 ulp.
 func TestBetaIncInvTinyShapes(t *testing.T) {
 	cases := []struct {
 		inv     func(a, b, p float64) float64
