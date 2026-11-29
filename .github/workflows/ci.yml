@@ -262,7 +262,9 @@ jobs:
           # `go install pkg@version` does the @latest deprecation lookup too;
           # `go tool -n` builds the pinned tool and prints its binary's path.
           for t in mutate mutsweep; do
-            dirname "$(go -C tools tool -n "$t")" >> "$GITHUB_PATH"
+            # assignment, not an argument: a failed build then stops the step
+            p=$(go -C tools tool -n "$t")
+            dirname "$p" >> "$GITHUB_PATH"
           done
       - name: Sweep the changed *_fast.go, both modes (pull request)
         if: github.event_name == 'pull_request'
@@ -283,4 +285,4 @@ jobs:
           go-version: 1.27.4
       # govulncheck is a tool directive of tools/go.mod (version pinned there);
       # `go tool -n` prints the built binary, which then scans the ROOT module.
-      - run: '"$(go -C tools tool -n govulncheck)" ./...'
+      - run: '"$(go -C tools tool -n govulncheck)" -show verbose ./...'
