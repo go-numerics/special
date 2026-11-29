@@ -71,7 +71,7 @@ func TestJvHalfIntegerOrders(t *testing.T) {
 		worst, wm, wx := 0.0, 0, 0.0
 		for i := 0; i < draws; i++ {
 			m := rng.Intn(2*r.mmax) - r.mmax
-			x := math.Exp(math.Log(r.lo) + rng.Float64()*(math.Log(r.hi)-math.Log(r.lo)))
+			x := math.Exp(math.Log(r.lo) + float64(rng.Float64()*(math.Log(r.hi)-math.Log(r.lo))))
 			ref := bigJvHalf(m, x)
 			rf, _ := ref.Float64()
 			g := Jv(float64(m)+0.5, x)
