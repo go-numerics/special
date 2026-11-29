@@ -68,27 +68,27 @@ func gaussEst(p []polyPiece) []estPiece {
 }
 
 var (
-	erfcTabEst    = gaussEst(erfcPieces[:])
-	ndtrNegTabEst = gaussEst(ndtrNegPieces[:])
-	ndtrPosTabEst = estPieces(ndtrPosPieces[:])
+	erfcTabEst    = lazyEst{build: func() []estPiece { return gaussEst(erfcPieces[:]) }}
+	ndtrNegTabEst = lazyEst{build: func() []estPiece { return gaussEst(ndtrNegPieces[:]) }}
+	ndtrPosTabEst = lazyEst{build: func() []estPiece { return estPieces(ndtrPosPieces[:]) }}
 )
 
 // erfcTabHL returns erfc(x) as hi + lo for 1/2 <= x <= 25 (error about 2^-59
 // relative; the value is at least 2^-909, so no part underflows).
 func erfcTabHL(x float64) (hi, lo float64) {
 	z2 := float64(x * x)
-	return erfcTabEst[min(int(4*z2), int(z2)+48)].evalTab(x)
+	return erfcTabEst.get()[min(int(4*z2), int(z2)+48)].evalTab(x)
 }
 
 // ndtrNegHL returns Φ(-t) as hi + lo for 3/4 <= t <= 36.
 func ndtrNegHL(t float64) (hi, lo float64) {
 	t2 := float64(t * t)
-	return ndtrNegTabEst[min(int(2*t2), int(0.5*t2)+48)].evalTab(t)
+	return ndtrNegTabEst.get()[min(int(2*t2), int(0.5*t2)+48)].evalTab(t)
 }
 
 // ndtrPosHL returns Φ(x) as hi + lo for -3/4 <= x < 8.5.
 func ndtrPosHL(x float64) (hi, lo float64) {
-	return ndtrPosTabEst[int((x+0.75)*8)].evalTab(x)
+	return ndtrPosTabEst.get()[int((x+0.75)*8)].evalTab(x)
 }
 
 // logNdtrTailBase is the top 15 bits of the float64 pattern of 8: the piece
@@ -96,4 +96,4 @@ func ndtrPosHL(x float64) (hi, lo float64) {
 // bits of t minus this.
 const logNdtrTailBase = (1023 + 3) << 3
 
-var logNdtrTailEst = [64]estPiece(estPieces(logNdtrTailPieces[:]))
+var logNdtrTailEst = lazyEst{build: func() []estPiece { return estPieces(logNdtrTailPieces[:]) }}

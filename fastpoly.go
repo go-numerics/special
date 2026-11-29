@@ -1,6 +1,9 @@
 package special
 
-import "math"
+import (
+	"math"
+	"sync/atomic"
+)
 
 // Estrin evaluation of the fitted piecewise polynomials.
 //
@@ -20,6 +23,30 @@ type estPiece struct {
 	c1lo        float64 // low part of q[0] (zero for tables that do not emit it)
 	c2lo, c3lo  float64 // low parts of q[1], q[2] (the Gaussian-tail tables only)
 	q           [16]float64
+}
+
+// lazyEst is an estPiece table built on first use: a program that never calls
+// the functions behind it pays neither the initialisation time and heap nor,
+// once the linker drops the unreferenced coefficients, the binary size. The
+// build is deterministic and idempotent, so two goroutines racing on the first
+// call each build the same table and either result is kept.
+type lazyEst struct {
+	p     atomic.Pointer[[]estPiece]
+	build func() []estPiece
+}
+
+// get returns the table, building it on the first call.
+func (l *lazyEst) get() []estPiece {
+	if t := l.p.Load(); t != nil {
+		return *t
+	}
+	return l.slow()
+}
+
+func (l *lazyEst) slow() []estPiece {
+	t := l.build()
+	l.p.Store(&t)
+	return t
 }
 
 // estPieces converts fitted pieces (coefficients descending, constant

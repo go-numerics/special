@@ -96,9 +96,9 @@ func TestErfcInvDirTable(t *testing.T) {
 	if len(erfcInvDirPieces) != erfcInvDirN {
 		t.Fatalf("%d pieces, want %d", len(erfcInvDirPieces), erfcInvDirN)
 	}
-	for i := range erfcInvDirEst {
+	for i := range erfcInvDirEst.get() {
 		for k := 11; k < 16; k++ {
-			if erfcInvDirEst[i].q[k] != 0 {
+			if erfcInvDirEst.get()[i].q[k] != 0 {
 				t.Fatalf("piece %d has a nonzero q[%d]", i, k)
 			}
 		}

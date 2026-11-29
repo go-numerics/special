@@ -194,7 +194,7 @@ func Logit(p float64) float64 {
 	if i >= ndtriN {
 		return logitTail(p)
 	}
-	e := &logitEst[i&255]
+	e := &logitEst.get()[i&255]
 	s := q - e.c // exact: q and c are in the same binade, c has 4 significant bits
 	k := &e.q
 	s2 := float64(s * s)
@@ -223,13 +223,14 @@ func Logit(p float64) float64 {
 }
 
 // logitEst holds logitPieces, the last octave padded with the last piece.
-var logitEst = func() (t [256]estPiece) {
+var logitEst = lazyEst{build: func() []estPiece {
 	p := estPieces(logitPieces[:])
+	t := make([]estPiece, 256)
 	for i := range t {
 		t[i] = p[min(i, len(p)-1)]
 	}
 	return t
-}()
+}}
 
 // logitTail is Logit for p < 2^-29, p > 1 - 2^-29 and the special values.
 func logitTail(p float64) float64 {

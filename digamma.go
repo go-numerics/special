@@ -187,8 +187,8 @@ func trigamma1p(t float64) float64 {
 }
 
 var (
-	digammaMidEst = estPieces(digammaMidPieces[:])
-	digamma1pEst  = estPieces(digamma1pPieces[:])
+	digammaMidEst = lazyEst{build: func() []estPiece { return estPieces(digammaMidPieces[:]) }}
+	digamma1pEst  = lazyEst{build: func() []estPiece { return estPieces(digamma1pPieces[:]) }}
 )
 
 // digammaSmall returns ψ(x) for 2^-60 <= x < 10: on [2, 10) the fitted
@@ -206,7 +206,7 @@ func digammaSmall(x float64) float64 {
 		default:
 			i = 6 + int(x-4)
 		}
-		h, l := digammaMidEst[i].evalLow(x, 0)
+		h, l := digammaMidEst.get()[i].evalLow(x, 0)
 		return h + l
 	}
 	t := x
@@ -217,7 +217,7 @@ func digammaSmall(x float64) float64 {
 	dh := t - digammaRoot.Hi
 	bb := dh - t
 	dl := ((t - (dh - bb)) + (-digammaRoot.Hi - bb)) - digammaRoot.Lo
-	fh, fl := digamma1pEst[min(int(t*4), 3)].eval(t)
+	fh, fl := digamma1pEst.get()[min(int(t*4), 3)].eval(t)
 	ph := float64(dh * fh)
 	pl := math.FMA(dh, fh, -ph) + math.FMA(dh, fl, dl*fh)
 	if x >= 1 {
