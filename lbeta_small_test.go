@@ -101,6 +101,9 @@ func TestLogBetaSmallEdges(t *testing.T) {
 	}
 	// b above lbetaHPMax keeps the fast value.
 	want, _ := bigLogBetaPos(0.15, 2e6).Float64()
+	if g := logBetaSmall(0.15, 2e6, 123); g != 123 {
+		t.Errorf("logBetaSmall above lbetaHPMax = %g, want the fast value", g)
+	}
 	if g := LogBeta(0.15, 2e6); math.Abs(g-want) > 1e-14 {
 		t.Errorf("LogBeta(0.15, 2e6) = %g, want about %g", g, want)
 	}
