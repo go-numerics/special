@@ -193,9 +193,16 @@ listed so the table is not misread:
   zeta and the incomplete beta function ([perf.md](perf.md)).
 - **Digamma at its negative zeros**: 31 ulp at 1e-16 relative distance from
   a zero (SciPy: 2.5e17); limited by double-double itself.
-- **LogBeta where log B(a, b) ≈ 0** (a, b near 1): 30 ulp; the three
-  log-gammas carry ~2^-56 relative errors that the cancellation exposes
-  (SciPy: 45 000).
+- **LogBeta where log B(a, b) ≈ 0** (a, b near 1): since v0.23.0, 0.5 ulp
+  wherever |log B| < 1/2 (b <= 1e6; was 78 ulp at (2.3688, 0.5721), where
+  log B = 1.9e-4; SciPy: 45 000). The log-gamma cores (a Chebyshev fit near
+  1–2, Stirling from 10) carry ~2^-58 absolute error, which the cancellation
+  exposes, so there the value is recomputed from a double-double log Γ that
+  raises the argument by the recurrence to y >= 32 and sums 12 Stirling
+  terms (omitted term < 2^-105), 1e-23 absolute against math/big; stated
+  bound 0.51 ulp for |log B| >= 1e-5 (absolute error <= 1e-21 closer to the
+  curve log B = 0). B(1, b) = 1/b is exact. Beyond b = 1e6 the fast value
+  stands.
 - **Bessel**: Jn/Yn within 5.4 ulp at the zeros of orders >= 2; Jv at
   negative non-integer order and x < |v| 7.2 ulp, Ive at negative order
   12 ulp (both from the reflection formula's cancellation); K1/K1e at small
@@ -203,6 +210,34 @@ listed so the table is not misread:
   1e7 only where the series or the large-x expansion applies (NaN
   elsewhere); J and Y at x = +Inf return the limit 0 where SciPy returns
   NaN.
+- **Jv at half-integer orders** (v = ±(n + 1/2), v0.23.0): Hankel's series
+  stops by itself (a_k(v) = 0 for k > n), so J_v(x) = sqrt(2/(πx)) (P cos w
+  - Q sin w) is a finite sum (DLMF 10.49.6). The certified paths decline next
+  to a zero of J_v and Steed's method then answered with an absolute error of
+  about x·eps of the amplitude (5155 ulp at J_(5/2)(24.978), 14888 ulp at
+  J_(-5/2)(20.183)). `jvHalfFast` sums the terms and the Taylor series of
+  sin and cos of the Payne–Hanek-reduced angle in double-double, with a
+  certificate (error <= 2^-56 |F|; it declines where the terms grow beyond
+  2^20). Measured 0.50 ulp against an independent math/big oracle (the
+  recurrence from J_±1/2 at 320 bits), v = m + 1/2, |m| <= 40, x from 1 to
+  1e11 (was 1.2–2 ulp at x in [80, 1e11]).
+- **Jv at large x, general order** (x in [1e6, 1e15], v in {0, 0.3, 1, 2.7,
+  10, 50}): maximum 2.05 ulp over 1572 points against mpmath at 600 bits
+  (`internal/jvsweep` prints the grid, `tools/jvroot` judges it), including
+  the floats around the zeros of J_v. It does not grow with x, because the
+  Hankel path reduces x - (v/2 + 1/4)π exactly (Payne–Hanek); stated bound
+  3 ulp, pinned by `TestJvLargeX`.
+- **Lazy tables** (v0.23.0): every fitted table (erfc, ndtr, erfcx, erfinv,
+  ndtri, logit, digamma, gamma1p, zeta, …) is built on its first `get()`
+  (an atomic pointer; the build is deterministic, so a race on the first
+  call keeps either identical result), and the math/big tables of Jv sit
+  behind `sync.Once`. Values are unchanged. Measured with a main calling
+  `Gamma` only (Go 1.27.2): wasip1/wasm 3,537,547 B to 2,577,092 B (-27 %);
+  `GODEBUG=inittrace=1` 0.93 ms, 963,496 B, 12,993 allocs to 0.088 ms, 0 B,
+  0 allocs. First-call latency (one run, 1-min load above 40, indicative):
+  Erfc 74 us, Ndtri 10 us, Digamma 3.5 us, Jv(0.3, 7.7) 289 us. The
+  steady-state cost is one inlined atomic load per call; its ns/op against
+  v0.22.2 has not been measured (host load above 8).
 - **Incomplete beta**: up to 5 ulp for a, b in [1, 100) and 9 ulp for
   a, b in [100, 1e4) near the mean in this table (SciPy: 447 and 3487);
   BetaIncCInv 20 ulp for a, b in [1e-3, 1) (51 on amd64; SciPy 4.5e15).
@@ -210,8 +245,17 @@ listed so the table is not misread:
   positive BPSER series; a dense re-check (2000 points per region) gives
   1.05 and 3.1 ulp and 1.2 ulp for those three; the table has not been
   regenerated.
-- **Beta inverses with a or b far below 1e-3**: I_x(a, b) is flat to beyond
-  2^-100 over most of (0, 1), so the float64 root depends on digits past
+- **Beta inverses, a or b in [1e-8, 1e-3]**: log(a B(a, b)) was formed from
+  log a + log B with log B good to 2^-62 absolutely; the upper tail 1 - I
+  (of order 1e-4 there) then carried a relative error of ~1e-15 and the root
+  moved by up to 5764 ulp (2971 at a = 1e-3, b = 1e-8, p = 1e-5). It is now
+  log Γ(1+a) + log Γ(b) - log Γ(a+b) from the double-double `logGammaHP`.
+  Measured on 25416 points (a, b in 10^[-8, -3] step 0.5; p log-spaced down
+  to 1e-300 and the images of log-spaced x) against mpmath at 1500 bits:
+  4.2 ulp at most (stated bound 5); the 16436 results 0 or 1 are all
+  confirmed against I(2^-1075) and I(1 - 2^-54).
+- **Beta inverses with a or b far below 1e-8**: I_x(a, b) is flat to beyond
+  2^-100 over most of (0, 1), so the float64 root can depend on digits past
   double-double; results can be wrong (so are SciPy's). Budget +Inf,
   documented at BetaIncInv.
 - **Oracle caveat**: mpmath's own `betainc` returned an identical wrong

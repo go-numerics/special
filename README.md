@@ -78,9 +78,19 @@ exception, K1 at small x, is a tie at 1.05 ulp). Typical maxima:
 | BetaInc, a and b in [100, 1e4) | 9 ulp | 3487 ulp |
 | J0 / Y0 next to their zeros | 0.5 ulp | 3e10 / 2e12 ulp |
 | Jv at x in [1e4, 1e300] | 1.7 ulp | 5e18 ulp |
+| Jv at x in [1e6, 1e15], v in {0, 0.3, 1, 2.7, 10, 50}, zeros included (1572 points, mpmath) | 2.05 ulp | not measured |
+| Jv at half-integer orders next to a zero (v0.23.0) | 0.5 ulp (was 14888) | not measured |
+| LogBeta where \|log B\| < 1/2 (v0.23.0) | 0.5 ulp (was 78) | 45 000 ulp |
+| BetaIncInv / BetaIncCInv, a and b in [1e-8, 1e-3] (25416 points, mpmath) | 4.2 ulp (was 5764) | not measured |
 
-The one area not solved: inverses of the incomplete beta function with a
-or b far below 1e-3 (both packages can be wrong there).
+Since v0.23.0 the fitted tables are built on first use, not at program start:
+a program importing the package no longer pays 0.93 ms and 963 KB of
+initialisation (now 0.09 ms, 0 B), and the WebAssembly binary of a program
+calling `Gamma` alone is 27 % smaller; the first call of a function pays its
+table once (Erfc 74 us, Jv's tables 289 us, one run on a loaded host).
+
+The area not solved: inverses of the incomplete beta function with a or b
+far below 1e-8 (both packages can be wrong there).
 
 Full method, sources of every algorithm, negative control and limitations:
 [docs/accuracy.md](docs/accuracy.md); every region:
@@ -88,7 +98,7 @@ Full method, sources of every algorithm, negative control and limitations:
 
 ## Accuracy contract
 
-Bound: for every function and every region, the maximum error in ulps of the result is at most the region's budget (explicit budgets, e.g. `incbeta_test.go`: the measured maximum times 1.3, rounded up; cases without one, `budgets_test.go`: 1.5 times the measured maximum, at least 1 ulp; typically 0.5 to 1 ulp, 15 ulp for BetaInc and BetaIncC at a and b in [100, 1e4), 48 ulp for Digamma next to its negative roots), and NaN, ±Inf and ±0 are returned where the function has them. **Unbounded today** (budget +Inf, the root is not determined by double-double evaluation of the function): BetaIncInv and BetaIncCInv for a, b < 1e-3 and for exactly one of a, b below 1e-3 (four regions); bounding them is open work (Ref #11, and "Beta inverses with a or b far below 1e-3" in `docs/accuracy.md`).
+Bound: for every function and every region, the maximum error in ulps of the result is at most the region's budget (explicit budgets, e.g. `incbeta_test.go`: the measured maximum times 1.3, rounded up; cases without one, `budgets_test.go`: 1.5 times the measured maximum, at least 1 ulp; typically 0.5 to 1 ulp, 15 ulp for BetaInc and BetaIncC at a and b in [100, 1e4), 48 ulp for Digamma next to its negative roots), and NaN, ±Inf and ±0 are returned where the function has them. **Unbounded today** (budget +Inf, the root is not determined by double-double evaluation of the function): BetaIncInv and BetaIncCInv for a, b < 1e-3 and for exactly one of a, b below 1e-3 (four regions of the accuracy fixtures); for a and b in [1e-8, 1e-3] a dedicated sweep against mpmath (25416 points) measures 4.2 ulp (stated bound 5), and the fixtures' budgets are to be bounded from it; below 1e-8 it remains open work (Ref #11, and "Beta inverses with a or b far below 1e-3" in `docs/accuracy.md`).
 Oracle: mpmath 1.4.1 at 192 and 320 bits (points where the two disagree by more than 2^-80 are dropped and counted), stored as a double-double `hi + lo` and compared exactly, so a correctly rounded result scores 0.5 ulp; SciPy is measured on the same points but is never the reference.
 Exact: the bit-exact build stays and is tested: every product is rounded explicitly (`tools/fmalint`), `TestArchHash` pins the output bits of every public function on 8 architectures, and the vector forms (`nd`, `…To`) equal the scalar ones element by element. A faster kernel (FMA, a reordered sum, another algorithm) lands when it is faster and within Bound; the golden hashes are then regenerated as an explicit step, never as a reason to keep a slower kernel.
 
