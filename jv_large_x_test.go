@@ -6,7 +6,7 @@ import (
 )
 
 // Jv at general orders for x from 1e6 to 1e15, against mpmath 1.4.1 (besselj
-// at 600 bits, tools/jvroot on the 1572 points of internal/jvsweep: orders
+// at 600 bits, tools/jvroot on the 1572 points of tools/jvsweep: orders
 // 0, 0.3, 1, 2.7, 10, 50, x log-spaced with jitter, and the floats around
 // the zeros). Measured maximum 2.05 ulp; the Hankel path reduces
 // x - (v/2 + 1/4)π in double-double, so the error does not grow with x. These
