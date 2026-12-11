@@ -2,7 +2,10 @@ package special
 
 import (
 	"math"
+	"os"
 	"os/exec"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -33,13 +36,15 @@ func sameSign(a, b float64) bool {
 
 // GammaSign and GammaSignTo agree with the previous switch on NaN, the
 // infinities, both zeros, the poles, the neighbours of the poles, the largest
-// and smallest magnitudes, and the last non-integers below -2^52.
+// and smallest magnitudes, and the most negative non-integers (every float64
+// at or below -2^52 is an integer, so a pole).
 func TestGammaSignSpecialValues(t *testing.T) {
 	xs := []float64{
 		math.NaN(), math.Inf(1), math.Inf(-1), 0, math.Copysign(0, -1),
 		math.SmallestNonzeroFloat64, -math.SmallestNonzeroFloat64,
 		math.MaxFloat64, -math.MaxFloat64, 0.5, -0.5, 1, -1, -2, -3,
-		-1e300, -(1 << 52) - 0.5, -(1 << 52) + 0.5, -(1 << 53), -(1 << 53) - 2,
+		-1e300, -(1 << 52), -(1 << 52) + 0.5, -(1 << 52) + 1.5,
+		-(1 << 51) - 0.25, -(1 << 51) - 0.75, -(1 << 53), -(1 << 53) - 2,
 	}
 	for _, p := range []float64{-1, -2, -3, -170, -171, -1e6, -(1 << 51) - 1} {
 		xs = append(xs, p, math.Nextafter(p, 0), math.Nextafter(p, math.Inf(-1)))
@@ -63,7 +68,12 @@ func TestGammaSignInlines(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds the package with -gcflags=-m")
 	}
-	out, err := exec.Command("go", "build", "-gcflags=-m", ".").CombinedOutput()
+	// The toolchain under test, not whichever go comes first on PATH.
+	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
+	if _, err := os.Stat(goBin); err != nil {
+		t.Skipf("no go command beside this test binary's GOROOT: %v", err)
+	}
+	out, err := exec.Command(goBin, "build", "-gcflags=-m", ".").CombinedOutput()
 	if err != nil {
 		t.Fatalf("go build -gcflags=-m: %v\n%s", err, out)
 	}
