@@ -126,8 +126,9 @@ has no wiring for them (the accuracy is in the tables above):
   LogExpit 1.08, `nd.K0` 0.98, `nd.Comb` 1.00;
 - still slower, 1.05–1.54x: Softmax 1.05, LogSoftmax 1.09, Xlogy 1.07, GammaQ
   1.13, GammaP 1.17, Perm 1.20, Expit 1.23, Factorial of non-integers 1.23,
-  GammaSign 1.24, GammaQInv 1.48, GammaPInv 1.54 (`nd.Softmax` 1.20,
-  `nd.LogSoftmax` 1.26);
+  GammaQInv 1.48, GammaPInv 1.54 (`nd.Softmax` 1.20, `nd.LogSoftmax` 1.26);
+  GammaSign measured 1.24 before it became inlinable (scalar loop 52 % faster
+  on linux/amd64 since; SciPy re-run pending);
 - several times slower, where a double-double continued fraction or series
   produces the rounded result: BetaIncInv and BetaIncCInv 3.5, Binom 3.0, Yn 2.34
   (88 vs 38 ns), BetaInc and BetaIncC 2.1, Xlog1py 1.9, Iv 1.77 (open defects,
