@@ -43,9 +43,16 @@ func TestGammaSignSpecialValues(t *testing.T) {
 		math.NaN(), math.Inf(1), math.Inf(-1), 0, math.Copysign(0, -1),
 		math.SmallestNonzeroFloat64, -math.SmallestNonzeroFloat64,
 		math.MaxFloat64, -math.MaxFloat64, 0.5, -0.5, 1, -1, -2, -3,
-		-1e300, -(1 << 52), -(1 << 52) + 0.5, -(1 << 52) + 1.5,
-		-(1 << 51) - 0.25, -(1 << 51) - 0.75, -(1 << 53), -(1 << 53) - 2,
+		-1e300, -(1 << 52), -(1 << 53), -(1 << 53) - 2,
 	}
+	// Spacing is 0.5 on [2^51, 2^52): only halves are representable there.
+	nonIntegers := []float64{-(1 << 52) + 0.5, -(1 << 52) + 1.5, -(1 << 51) - 0.5, -(1 << 51) - 1.5}
+	for _, x := range nonIntegers {
+		if x == math.Trunc(x) {
+			t.Fatalf("fixture %v rounded to an integer", x)
+		}
+	}
+	xs = append(xs, nonIntegers...)
 	for _, p := range []float64{-1, -2, -3, -170, -171, -1e6, -(1 << 51) - 1} {
 		xs = append(xs, p, math.Nextafter(p, 0), math.Nextafter(p, math.Inf(-1)))
 	}
