@@ -5179,21 +5179,24 @@ func GammaSignTo(ζdst, ζx []float64) {
 	for ζi := range ζdst {
 		xζ0 := ζx[ζi]
 		{
-			switch {
-			case math.IsNaN(xζ0) || math.IsInf(xζ0, -1):
-				ζdst[ζi] = float64(math.NaN())
-				continue ζloop
-			case xζ0 > 0:
+			if xζ0 > 0 {
 				ζdst[ζi] = float64(1)
 				continue ζloop
-			case xζ0 == 0:
+			}
+			if xζ0 == 0 {
 				ζdst[ζi] = float64(math.Copysign(1, xζ0))
 				continue ζloop
-			case xζ0 == math.Trunc(xζ0):
+			}
+			flζ0 := math.Floor(xζ0)
+			if !(flζ0 < xζ0) {
 				ζdst[ζi] = float64(math.NaN())
 				continue ζloop
 			}
-			ζdst[ζi] = float64(gammaSignNeg(xζ0))
+			if hζ0 := flζ0 * 0.5; hζ0 == math.Floor(hζ0) {
+				ζdst[ζi] = float64(1)
+				continue ζloop
+			}
+			ζdst[ζi] = float64(-1)
 			continue ζloop
 		}
 	}

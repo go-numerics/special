@@ -143,7 +143,8 @@ to 1.05, `LogSoftmax` 4.13 to 1.09, `LogSumExp` 1.47 to 0.35, `Yn` 2.37 to
 - **Still slower, 1.01 to 1.54 times** (open perf defects): `nd.Erfc` 1.01,
   `nd.I1` 1.01, `Softmax` 1.05, `Xlogy` 1.07, `LogSoftmax` 1.09, `GammaQ` 1.13,
   `GammaP` 1.17, `Perm` 1.20, `ExpitTo` 1.20, `Expit` 1.23, `Factorial` of
-  non-integers 1.23, `GammaSign` 1.24, `GammaQInv` 1.48, `GammaPInv` 1.54 (the
+  non-integers 1.23, `GammaSign` 1.24 (before it inlined, see below),
+  `GammaQInv` 1.48, `GammaPInv` 1.54 (the
   `nd/` rows of `Softmax` 1.20, `LogSoftmax` 1.26, `Expit` 1.34, `Xlogy` 1.14,
   `LogExpit` 1.17, `Logit` 1.06, `Perm` 1.46, `Factorial` 1.28, `GammaSign`
   1.75).
@@ -171,6 +172,12 @@ allocate 7 to 20 objects per array call.
   change, more accurate); `Comb` by an exact integer recurrence, `Factorial2`
   from a table, `Factorial` (n >= 10) and `Xlog1py` through certified float64
   kernels, `GammaSign` without `math.Mod` (bit-identical).
+- `GammaSign` fits the inliner budget (cost 77 of 80, was 123), guarded by
+  `TestGammaSignInlines`; `GammaSignTo` mirrors the body. Same results on every
+  input class (`TestGammaSignSpecialValues`). Interleaved A/B on linux/amd64
+  (EPYC 7702, Go 1.27.5, n=20), 10000 points: scalar loop 41.3 to 19.7 us
+  (-52 %), `GammaSignTo` 26.5 to 18.9 us (-29 %), 0 allocations. The SciPy
+  ratio above predates it and is re-measured with the next refbench run.
 - `Softmax`, `LogSoftmax`, `LogSumExp` (#33, this change): the v0.13.0 profile of
   `Softmax` was `dd.ExpMant` 49 % cumulative, `math.Ldexp` 18 %, `dd.Add` 8 %,
   the certified quotient of #48 11 %. Now `floats.Exp`, an exact shift

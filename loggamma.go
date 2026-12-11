@@ -150,16 +150,28 @@ func logGammaAbsDD(x float64) dd.DD {
 // GammaSign returns the sign of Γ(x): +1 or -1, ±1 at ±0 (following the
 // sign of the infinity Γ returns there), and NaN at the poles x = -1, -2,
 // ..., at -Inf and for NaN.
+//
+// The body stays under the inliner's budget (go build -gcflags=-m): a call
+// in a caller's loop costs about as much as the work, so the scalar form
+// was 1.24x SciPy's ufunc before it inlined.
 func GammaSign(x float64) float64 {
-	switch {
-	case math.IsNaN(x) || math.IsInf(x, -1):
-		return math.NaN()
-	case x > 0:
+	if x > 0 {
 		return 1
-	case x == 0:
+	}
+	if x == 0 {
 		return math.Copysign(1, x)
-	case x == math.Trunc(x):
+	}
+	// x < 0, -Inf or NaN. floor(x) < x holds exactly for a negative
+	// non-integer; it is false at the poles, at -Inf (floor(-Inf) = -Inf)
+	// and for NaN, which all return NaN.
+	fl := math.Floor(x)
+	if !(fl < x) {
 		return math.NaN()
 	}
-	return gammaSignNeg(x)
+	// floor(x) is even exactly when half of it is an integer (halving is
+	// exact), as in gammaSignNeg.
+	if h := fl * 0.5; h == math.Floor(h) {
+		return 1
+	}
+	return -1
 }
