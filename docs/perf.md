@@ -172,7 +172,9 @@ allocate 7 to 20 objects per array call.
   change, more accurate); `Comb` by an exact integer recurrence, `Factorial2`
   from a table, `Factorial` (n >= 10) and `Xlog1py` through certified float64
   kernels, `GammaSign` without `math.Mod` (bit-identical).
-- `GammaSign` fits the inliner budget (cost 77 of 80, was 123), guarded by
+- `GammaSign` fits the inliner budget (cost 78 of 80 on amd64, arm64 and
+  s390x, 55 on ppc64x and loong64, was 123; on 386, arm and riscv64
+  `math.Floor` is not an intrinsic and it stays a call), guarded by
   `TestGammaSignInlines`; `GammaSignTo` mirrors the body. Same results on every
   input class (`TestGammaSignSpecialValues`). Interleaved A/B on linux/amd64
   (EPYC 7702, Go 1.27.5, n=20), 10000 points: scalar loop 41.3 to 19.7 us

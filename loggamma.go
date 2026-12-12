@@ -153,7 +153,9 @@ func logGammaAbsDD(x float64) dd.DD {
 //
 // The body stays under the inliner's budget (go build -gcflags=-m): a call
 // in a caller's loop costs about as much as the work, so the scalar form
-// was 1.24x SciPy's ufunc before it inlined.
+// was 1.24x SciPy's ufunc before it inlined. That holds where math.Floor is
+// a compiler intrinsic (amd64, arm64, ppc64x, s390x, loong64); on 386, arm
+// and riscv64 Floor inlines its body and GammaSign stays a call.
 func GammaSign(x float64) float64 {
 	if x > 0 {
 		return 1
