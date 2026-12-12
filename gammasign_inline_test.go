@@ -75,6 +75,12 @@ func TestGammaSignInlines(t *testing.T) {
 	if testing.Short() {
 		t.Skip("builds the package with -gcflags=-m")
 	}
+	// The budget holds only where math.Floor is a compiler intrinsic: on 386,
+	// arm and riscv64 Floor inlines its whole body and GammaSign costs 200
+	// (the switch it replaced cost 123 and did not inline anywhere either).
+	if !floorIntrinsic[runtime.GOARCH] {
+		t.Skipf("math.Floor is not an intrinsic on %s, so GammaSign cannot fit the inline budget", runtime.GOARCH)
+	}
 	// The toolchain under test, not whichever go comes first on PATH.
 	goBin := filepath.Join(runtime.GOROOT(), "bin", "go")
 	if _, err := os.Stat(goBin); err != nil {
@@ -93,6 +99,13 @@ func TestGammaSignInlines(t *testing.T) {
 	if !inlinable {
 		t.Fatalf("GammaSign is no longer inlinable; the compiler said:\n%s", grepLines(string(out), "GammaSign"))
 	}
+}
+
+// floorIntrinsic lists the GOARCH values on which the compiler lowers
+// math.Floor to an instruction, measured with -gcflags=-m=2 and CI.
+var floorIntrinsic = map[string]bool{
+	"amd64": true, "arm64": true, "ppc64": true, "ppc64le": true,
+	"s390x": true, "loong64": true,
 }
 
 // grepLines returns the lines of s that contain sub.
