@@ -170,7 +170,7 @@ func GammaSign(x float64) float64 {
 	}
 	// floor(x) is even exactly when half of it is an integer (halving is
 	// exact), as in gammaSignNeg.
-	if h := fl * 0.5; h == math.Floor(h) {
+	if h := float64(fl * 0.5); h == math.Floor(h) {
 		return 1
 	}
 	return -1

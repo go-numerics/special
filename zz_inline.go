@@ -5192,7 +5192,7 @@ func GammaSignTo(ζdst, ζx []float64) {
 				ζdst[ζi] = float64(math.NaN())
 				continue ζloop
 			}
-			if hζ0 := flζ0 * 0.5; hζ0 == math.Floor(hζ0) {
+			if hζ0 := float64(flζ0 * 0.5); hζ0 == math.Floor(hζ0) {
 				ζdst[ζi] = float64(1)
 				continue ζloop
 			}
