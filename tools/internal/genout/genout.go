@@ -9,8 +9,10 @@ package genout
 
 import (
 	"bytes"
+	"compress/gzip"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 )
 
@@ -24,6 +26,54 @@ func Write(path string, src []byte) error {
 		return os.WriteFile(path, src, 0o644)
 	}
 	return Compare(path, src)
+}
+
+// maxGzip bounds what CompareGzip decompresses: the largest committed fixture
+// is well under 10 MiB once decompressed, and a file that inflates past this
+// is refused rather than read into memory.
+const maxGzip = 64 << 20
+
+// WriteGzip writes plain gzip-compressed (best compression) to path, or,
+// under -check, compares plain with the DECOMPRESSED content of the file at
+// path: the compressed bytes may change with the Go release that wrote them,
+// the content may not.
+func WriteGzip(path string, plain []byte) error {
+	if *check {
+		return CompareGzip(path, plain)
+	}
+	// No error to handle: BestCompression is a valid level, and a gzip.Writer
+	// fails only when its destination does, which a bytes.Buffer never does.
+	var out bytes.Buffer
+	gz, _ := gzip.NewWriterLevel(&out, gzip.BestCompression)
+	gz.Write(plain)
+	gz.Close()
+	return os.WriteFile(path, out.Bytes(), 0o644)
+}
+
+// CompareGzip is Compare for a gzip file: nil if the file at path
+// decompresses to exactly plain, otherwise an error naming path and the first
+// line that differs. A file that decompresses past maxGzip is refused.
+func CompareGzip(path string, plain []byte) error {
+	f, err := os.Open(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+	zr, err := gzip.NewReader(f)
+	if err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	got, err := io.ReadAll(io.LimitReader(zr, maxGzip+1))
+	if err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	if len(got) > maxGzip {
+		return fmt.Errorf("%s decompresses past %d bytes; refused", path, maxGzip)
+	}
+	if bytes.Equal(got, plain) {
+		return nil
+	}
+	return fmt.Errorf("%s is stale: %s", path, FirstDiff(got, plain))
 }
 
 // Compare returns nil if the file at path holds exactly src, and otherwise an

@@ -3,6 +3,7 @@
 // "Validation"):
 //
 //	go -C tools run ./gencomplex [name ...]
+//	go -C tools run ./gencomplex -check [name ...]   # compare the decompressed content, do not write (tools/gendrift)
 //
 // Each row holds the region, the float64 arguments, and the real and
 // imaginary parts of the exact value, each split as a double-double
@@ -24,7 +25,7 @@ package main
 
 import (
 	"bytes"
-	"compress/gzip"
+	"flag"
 	"fmt"
 	"hash/fnv"
 	"log"
@@ -35,6 +36,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/go-numerics/special/tools/internal/genout"
 	"github.com/go-numerics/special/tools/internal/mporacle"
 )
 
@@ -446,22 +448,19 @@ func generate(f fixture) error {
 		}
 		body.WriteString(strings.Join(cols, "\t") + "\n")
 	}
-	var out bytes.Buffer
-	gz, _ := gzip.NewWriterLevel(&out, gzip.BestCompression)
-	fmt.Fprintf(gz, "# c_%s: %s; %d argument(s); columns: region, args, re hi, re lo, im hi, im lo\n", f.name, f.doc, len(f.vars))
-	fmt.Fprintf(gz, "# oracle: mpmath %s at %d and %d bits (rows that disagree dropped: %d); signed zero arguments bound as +-2^-4000\n",
+	var plain bytes.Buffer
+	fmt.Fprintf(&plain, "# c_%s: %s; %d argument(s); columns: region, args, re hi, re lo, im hi, im lo\n", f.name, f.doc, len(f.vars))
+	fmt.Fprintf(&plain, "# oracle: mpmath %s at %d and %d bits (rows that disagree dropped: %d); signed zero arguments bound as +-2^-4000\n",
 		mporacle.MpmathVersion, f.prec()[0], f.prec()[1], dropped)
-	gz.Write(body.Bytes())
-	if err := gz.Close(); err != nil {
-		return err
-	}
+	plain.Write(body.Bytes())
 	log.Printf("c_%-6s %5d rows, dropped %d", f.name, len(pts)-dropped, dropped)
-	return os.WriteFile("../cmplx/testdata/c_"+f.name+".tsv.gz", out.Bytes(), 0o644)
+	return genout.WriteGzip("../cmplx/testdata/c_"+f.name+".tsv.gz", plain.Bytes())
 }
 
 func main() {
+	flag.Parse()
 	want := map[string]bool{}
-	for _, a := range os.Args[1:] {
+	for _, a := range flag.Args() {
 		want[a] = true
 	}
 	var wg sync.WaitGroup
@@ -478,7 +477,12 @@ func main() {
 	}
 	wg.Wait()
 	close(errs)
+	failed := false
 	for err := range errs {
-		log.Fatal(err)
+		log.Print(err)
+		failed = true
+	}
+	if failed {
+		os.Exit(1)
 	}
 }

@@ -65,6 +65,7 @@ var mpmathCheck = [][]string{
 	{"go", "run", "./genkernel", "-check"},
 	{"go", "run", "./gentrig", "-check"},
 	{"go", "run", "./genfit", "-check"},
+	{"go", "run", "./gencomplex", "-check"}, // cmplx/testdata/c_*.tsv.gz, compared decompressed
 }
 
 // run runs argv in dir with GOWORK=off and returns its standard output, or

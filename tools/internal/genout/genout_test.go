@@ -1,6 +1,8 @@
 package genout
 
 import (
+	"bytes"
+	"compress/gzip"
 	"errors"
 	"io/fs"
 	"os"
@@ -92,6 +94,86 @@ func TestCompareNamesPathAndLine(t *testing.T) {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error %q lacks %q", err, want)
 		}
+	}
+}
+
+func TestWriteGzipRoundTrip(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "c.tsv.gz")
+	setCheck(t, false)
+	if err := WriteGzip(p, []byte("a\nb\n")); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(raw) < 2 || raw[0] != 0x1f || raw[1] != 0x8b {
+		t.Fatalf("WriteGzip wrote %q, not a gzip stream", raw)
+	}
+	setCheck(t, true)
+	if err := WriteGzip(p, []byte("a\nb\n")); err != nil {
+		t.Fatalf("WriteGzip under -check of the same content = %v, want nil", err)
+	}
+	err = WriteGzip(p, []byte("a\nB\n"))
+	if err == nil || !strings.Contains(err.Error(), "is stale") || !strings.Contains(err.Error(), "line 2") {
+		t.Fatalf("WriteGzip under -check of other content = %v, want stale at line 2", err)
+	}
+	after, rerr := os.ReadFile(p)
+	if rerr != nil {
+		t.Fatal(rerr)
+	}
+	if !bytes.Equal(after, raw) {
+		t.Fatal("WriteGzip under -check changed the file")
+	}
+}
+
+func TestCompareGzipRefusals(t *testing.T) {
+	dir := t.TempDir()
+	if err := CompareGzip(filepath.Join(dir, "absent.gz"), nil); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("missing file: %v, want fs.ErrNotExist", err)
+	}
+	plain := filepath.Join(dir, "plain.gz")
+	// Longer than the 10-byte gzip header, so the magic is what is refused.
+	text := []byte("a plain text file, not a gzip stream\n")
+	if err := os.WriteFile(plain, text, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := CompareGzip(plain, text); !errors.Is(err, gzip.ErrHeader) {
+		t.Fatalf("non-gzip file: %v, want gzip.ErrHeader", err)
+	}
+	// A truncated stream: the header reads, the body does not.
+	var full bytes.Buffer
+	zw := gzip.NewWriter(&full)
+	zw.Write(bytes.Repeat([]byte("row\n"), 1000))
+	zw.Close()
+	trunc := filepath.Join(dir, "trunc.gz")
+	if err := os.WriteFile(trunc, full.Bytes()[:full.Len()/2], 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := CompareGzip(trunc, bytes.Repeat([]byte("row\n"), 1000)); err == nil || strings.Contains(err.Error(), "is stale") {
+		t.Fatalf("truncated stream: %v, want a read error", err)
+	}
+}
+
+// A file that inflates past maxGzip is refused, and the refusal reads at most
+// maxGzip+1 bytes of it (the content would otherwise be compared and called
+// equal or stale).
+func TestCompareGzipRefusesABomb(t *testing.T) {
+	var bomb bytes.Buffer
+	zw, _ := gzip.NewWriterLevel(&bomb, gzip.BestCompression)
+	zeros := make([]byte, 1<<20)
+	for range maxGzip/len(zeros) + 1 {
+		zw.Write(zeros)
+	}
+	zw.Close()
+	p := filepath.Join(t.TempDir(), "bomb.gz")
+	if err := os.WriteFile(p, bomb.Bytes(), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	same := make([]byte, maxGzip+len(zeros))
+	err := CompareGzip(p, same)
+	if err == nil || !strings.Contains(err.Error(), "refused") {
+		t.Fatalf("CompareGzip of a %d-byte inflation = %v, want a refusal", len(same), err)
 	}
 }
 
