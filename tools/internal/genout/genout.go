@@ -101,8 +101,20 @@ func FirstDiff(committed, generated []byte) string {
 			b = g[i]
 		}
 		if !bytes.Equal(a, b) {
-			return fmt.Sprintf("first difference at line %d:\n  committed: %q\n  generated: %q", i+1, a, b)
+			return fmt.Sprintf("first difference at line %d:\n  committed: %q\n  generated: %q", i+1, clip(a), clip(b))
 		}
 	}
 	return "files differ"
+}
+
+// maxQuote bounds each line FirstDiff quotes: a line of a binary or
+// runaway file can be megabytes long, and the message only has to point.
+const maxQuote = 200
+
+func clip(line []byte) string {
+	n := min(len(line), maxQuote)
+	if n == len(line) {
+		return string(line)
+	}
+	return fmt.Sprintf("%s... (%d bytes)", line[:n], len(line))
 }

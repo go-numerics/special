@@ -127,6 +127,19 @@ func TestWriteGzipRoundTrip(t *testing.T) {
 	}
 }
 
+// compareGzipNoPanic calls CompareGzip and turns a panic into a failure that
+// names it: a refusal that panics instead of returning an error is a defect,
+// not a refusal.
+func compareGzipNoPanic(t *testing.T, path string, plain []byte) (err error) {
+	t.Helper()
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("CompareGzip(%s) panicked instead of returning an error: %v", path, r)
+		}
+	}()
+	return CompareGzip(path, plain)
+}
+
 func TestCompareGzipRefusals(t *testing.T) {
 	dir := t.TempDir()
 	if err := CompareGzip(filepath.Join(dir, "absent.gz"), nil); !errors.Is(err, fs.ErrNotExist) {
@@ -138,7 +151,7 @@ func TestCompareGzipRefusals(t *testing.T) {
 	if err := os.WriteFile(plain, text, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := CompareGzip(plain, text); !errors.Is(err, gzip.ErrHeader) {
+	if err := compareGzipNoPanic(t, plain, text); !errors.Is(err, gzip.ErrHeader) {
 		t.Fatalf("non-gzip file: %v, want gzip.ErrHeader", err)
 	}
 	// A truncated stream: the header reads, the body does not.
@@ -186,6 +199,8 @@ func TestFirstDiff(t *testing.T) {
 		{"generated longer", "x\n", "x\ny\n", "line 2:"},
 		{"committed longer", "x\ny\n", "x\n", "line 2:"},
 		{"equal", "x\n", "x\n", "files differ"},
+		{"long line clipped", strings.Repeat("a", maxQuote+1), "b", `"` + strings.Repeat("a", maxQuote) + `... (201 bytes)"`},
+		{"line at the bound kept", strings.Repeat("a", maxQuote), "b", `"` + strings.Repeat("a", maxQuote) + `"`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := FirstDiff([]byte(tc.committed), []byte(tc.generated))
