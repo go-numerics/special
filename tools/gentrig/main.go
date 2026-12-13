@@ -2,6 +2,7 @@
 // 4/π used by the Payne–Hanek reduction of cmplx/trig.go, from mpmath:
 //
 //	go -C tools run ./gentrig
+//	go -C tools run ./gentrig -check   # compare, do not write (tools/gendrift)
 //
 // fourOverPi[i] = floor(4/π · 2^(64 i)) mod 2^64, so that
 // 4/π = Σ fourOverPi[i] · 2^(-64 i); 24 words (1472 fraction bits) cover
@@ -10,18 +11,20 @@ package main
 
 import (
 	"bytes"
+	"flag"
 	"fmt"
 	"go/format"
 	"log"
 	"math/big"
-	"os"
 
+	"github.com/go-numerics/special/tools/internal/genout"
 	"github.com/go-numerics/special/tools/internal/mporacle"
 )
 
 const words = 24
 
 func main() {
+	flag.Parse()
 	o, err := mporacle.Start()
 	if err != nil {
 		log.Fatal(err)
@@ -80,7 +83,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	if err := os.WriteFile("../cmplx/zz_trig_tables.go", src, 0o644); err != nil {
+	if err := genout.Write("../cmplx/zz_trig_tables.go", src); err != nil {
 		log.Fatal(err)
 	}
 }

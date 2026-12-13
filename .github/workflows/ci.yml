@@ -42,7 +42,8 @@ jobs:
         run: |
           # -count=1: the generated files live outside the tools module, so
           # go test's result cache does not see them change.
-          go -C tools test -count=1 ./fmalint ./testbudget ./mutgate ./geninline
+          # gendrift without -mpmath: the pure-Go generators only (job gendrift).
+          go -C tools test -count=1 ./fmalint ./testbudget ./mutgate ./geninline ./gendrift
           go -C tools run ./fmalint -C .. . ./dd ./cmplx ./nd ./internal/libm
       - name: Test + 100% coverage gate
         shell: bash
@@ -276,6 +277,28 @@ jobs:
       - name: Sweep every *_fast.go, both modes (push to main)
         if: github.event_name != 'pull_request'
         run: go -C tools run ./mutgate -C .. --allowlist ../mutation-allowlist.json --timeout 3m --shard ${{ matrix.shard }}/5
+
+  # Every committed table whose generator asks mpmath (tools/genkernel,
+  # tools/gentrig, tools/genfit, testdata/gen/fitgo, fit.py, fam_bessel.py) is
+  # what that generator prints today (tools/gendrift). uv is pinned and comes
+  # from PyPI through pipx (preinstalled on the runner image); mpmath is pinned
+  # by each generator (uv --with mpmath==...). -mpmath turns a missing uv into
+  # a failure: without it the test skips, and a skipped check is not a check.
+  gendrift:
+    name: generated files up to date (mpmath)
+    runs-on: ubuntu-latest
+    # tools/genfit alone took about 19 min on a loaded Mac (2026-12-13); the
+    # first CI runs set the real figure, tighten once measured.
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: 1.27.4
+      - name: Install uv (pinned)
+        run: pipx install uv==0.9.28
+      - name: Regenerate every table and compare it with the committed file
+        run: go -C tools test -count=1 -v -timeout 40m ./gendrift -args -mpmath
 
   govulncheck:
     name: govulncheck

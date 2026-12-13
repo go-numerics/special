@@ -2,6 +2,7 @@
 // (../zz_<name>_coeffs.go), fitted to mpmath:
 //
 //	go -C tools run ./genfit [name ...]
+//	go -C tools run ./genfit -check [name ...]   # compare, do not write (tools/gendrift)
 //
 // Method (that of testdata/gen/fit.py, which generates the older tables):
 // on each piece [a, b] the function is interpolated at the n+1 Chebyshev
@@ -18,12 +19,14 @@ package main
 
 import (
 	"bytes"
+	"flag"
 	"fmt"
 	"log"
 	"math"
 	"math/big"
 	"os"
 
+	"github.com/go-numerics/special/tools/internal/genout"
 	"github.com/go-numerics/special/tools/internal/mporacle"
 )
 
@@ -359,13 +362,15 @@ func fit(j job, a, b float64) (*big.Float, []*big.Float, int, *big.Float) {
 }
 
 func main() {
+	flag.Parse()
 	var err error
 	if o, err = mporacle.Start(); err != nil {
 		log.Fatal(err)
 	}
 	defer o.Close()
+	failed := false
 	want := map[string]bool{}
-	for _, a := range os.Args[1:] {
+	for _, a := range flag.Args() {
 		want[a] = true
 	}
 	r := mporacle.Repr
@@ -410,9 +415,16 @@ func main() {
 			w("\t}},")
 		}
 		w("}")
-		if err := os.WriteFile("../zz_"+j.name+"_coeffs.go", b.Bytes(), 0o644); err != nil {
-			log.Fatal(err)
+		if err := genout.Write("../zz_"+j.name+"_coeffs.go", b.Bytes()); err != nil {
+			// Every job runs, so that -check names every stale file.
+			log.Print(err)
+			failed = true
+			continue
 		}
-		fmt.Fprintln(os.Stderr, j.name, "written")
+		fmt.Fprintln(os.Stderr, j.name, "done")
+	}
+	if failed {
+		o.Close()
+		os.Exit(1)
 	}
 }
