@@ -40,10 +40,14 @@ jobs:
       - run: go build ./...
       - name: No float product open to multiply-add fusion (tools/fmalint)
         run: |
-          # -count=1: the generated files live outside the tools module, so
-          # go test's result cache does not see them change.
-          go -C tools test -count=1 ./fmalint ./testbudget ./mutgate ./geninline
+          # -count=1: gendrift compares through child processes (go run), and
+          # go test's result cache only tracks files the test binary itself opens.
+          # gendrift without -mpmath: the pure-Go generators only (job gendrift).
+          go -C tools test -count=1 ./fmalint ./testbudget ./mutgate ./geninline ./gendrift ./internal/genout ./gencomplex
           go -C tools run ./fmalint -C .. . ./dd ./cmplx ./nd ./internal/libm
+          # gencomplex draws the cmplx fixture arguments: they must be the
+          # same bits on every architecture for gendrift to reproduce them.
+          go -C tools run ./fmalint ./gencomplex
       - name: Test + 100% coverage gate
         shell: bash
         run: |
@@ -276,6 +280,28 @@ jobs:
       - name: Sweep every *_fast.go, both modes (push to main)
         if: github.event_name != 'pull_request'
         run: go -C tools run ./mutgate -C .. --allowlist ../mutation-allowlist.json --timeout 3m --shard ${{ matrix.shard }}/5
+
+  # Every committed table whose generator asks mpmath (tools/genkernel,
+  # tools/gentrig, tools/genfit, testdata/gen/fitgo, fit.py, fam_bessel.py) is
+  # what that generator prints today (tools/gendrift). uv is pinned and comes
+  # from PyPI through pipx (preinstalled on the runner image); mpmath is pinned
+  # by each generator (uv --with mpmath==...). -mpmath turns a missing uv into
+  # a failure: without it the test skips, and a skipped check is not a check.
+  gendrift:
+    name: generated files up to date (mpmath)
+    runs-on: ubuntu-latest
+    # Measured on ubuntu-latest: about 22 min for the whole job (run of
+    # 2026-12-13, PR #120), genfit being most of it.
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: 1.27.4
+      - name: Install uv (pinned)
+        run: pipx install uv==0.9.28
+      - name: Regenerate every table and compare it with the committed file
+        run: go -C tools test -count=1 -v -timeout 32m ./gendrift -args -mpmath
 
   govulncheck:
     name: govulncheck

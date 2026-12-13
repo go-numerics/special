@@ -2,6 +2,7 @@
 // float64 exp/log kernels (kernels.go), from mpmath at 400 bits:
 //
 //	go -C tools run ./genkernel
+//	go -C tools run ./genkernel -check   # compare, do not write (tools/gendrift)
 //
 // expT[j] = 2^(j/128) as a double-double, j = 0..127.
 // logT[j-192] = {invc, logc_hi, logc_lo}, j = 192..384: invc = 256/j
@@ -20,12 +21,13 @@ package main
 
 import (
 	"bytes"
+	"flag"
 	"fmt"
 	"go/format"
 	"log"
 	"math/big"
-	"os"
 
+	"github.com/go-numerics/special/tools/internal/genout"
 	"github.com/go-numerics/special/tools/internal/mporacle"
 )
 
@@ -73,6 +75,7 @@ func split(v *big.Float) (float64, float64) {
 }
 
 func main() {
+	flag.Parse()
 	o, err := mporacle.Start()
 	if err != nil {
 		log.Fatal(err)
@@ -140,7 +143,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	if err := os.WriteFile("../zz_kernel_tables.go", src, 0o644); err != nil {
+	if err := genout.Write("../zz_kernel_tables.go", src); err != nil {
 		log.Fatal(err)
 	}
 }

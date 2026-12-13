@@ -3,6 +3,7 @@
 // "Validation"):
 //
 //	go -C tools run ./gencomplex [name ...]
+//	go -C tools run ./gencomplex -check [name ...]   # compare the decompressed content, do not write (tools/gendrift)
 //
 // Each row holds the region, the float64 arguments, and the real and
 // imaginary parts of the exact value, each split as a double-double
@@ -24,7 +25,7 @@ package main
 
 import (
 	"bytes"
-	"compress/gzip"
+	"flag"
 	"fmt"
 	"hash/fnv"
 	"log"
@@ -35,6 +36,8 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/go-numerics/special/internal/libm"
+	"github.com/go-numerics/special/tools/internal/genout"
 	"github.com/go-numerics/special/tools/internal/mporacle"
 )
 
@@ -63,10 +66,17 @@ type fixture struct {
 	precs [2]uint
 }
 
+// The samplers must draw the same float64 arguments on every GOARCH, or the
+// committed fixtures do not reproduce in CI. The Go spec lets the compiler
+// fuse x*y+z (arm64 does, amd64 does not), and package math's Exp, Log, Cos
+// and Sin give different bits per architecture. So every x*y+z is spelled
+// math.FMA or has its product rounded by float64(...), the transcendental
+// calls go through internal/libm, and CI runs tools/fmalint on this package.
+
 // lu draws a magnitude log-uniformly in [lo, hi] with a random sign.
 func lu(r *rand.Rand, lo, hi float64) float64 {
-	a, b := math.Log(lo), math.Log(hi)
-	v := math.Exp(a + (b-a)*r.Float64())
+	a, b := libm.Log(lo), libm.Log(hi)
+	v := libm.Exp(math.FMA(b-a, r.Float64(), a))
 	if r.IntN(2) == 0 {
 		v = -v
 	}
@@ -75,21 +85,21 @@ func lu(r *rand.Rand, lo, hi float64) float64 {
 
 // lu2 is lu for magnitudes given as powers of two (reaches the subnormals).
 func lu2(r *rand.Rand, elo, ehi float64) float64 {
-	v := math.Ldexp(1+r.Float64(), int(math.Floor(elo+(ehi-elo)*r.Float64())))
+	v := math.Ldexp(1+r.Float64(), int(math.Floor(math.FMA(ehi-elo, r.Float64(), elo))))
 	if r.IntN(2) == 0 {
 		v = -v
 	}
 	return v
 }
 
-func uni(r *rand.Rand, lo, hi float64) float64 { return lo + (hi-lo)*r.Float64() }
+func uni(r *rand.Rand, lo, hi float64) float64 { return math.FMA(hi-lo, r.Float64(), lo) }
 
 // polar draws |z| log-uniformly in [2^elo, 2^ehi] and arg uniformly.
 func polar(elo, ehi float64) func(r *rand.Rand) []float64 {
 	return func(r *rand.Rand) []float64 {
 		m := math.Abs(lu2(r, elo, ehi))
 		t := uni(r, -math.Pi, math.Pi)
-		return []float64{m * math.Cos(t), m * math.Sin(t)}
+		return []float64{float64(m * libm.Cos(t)), float64(m * libm.Sin(t))}
 	}
 }
 
@@ -142,7 +152,7 @@ func tanhRegions() []region {
 		}},
 		{"pole", 200, func(r *rand.Rand) []float64 {
 			k := float64(r.IntN(7) - 3)
-			return []float64{lu(r, 1e-300, 0.1), (k+0.5)*math.Pi + lu(r, 1e-16, 1e-2)}
+			return []float64{lu(r, 1e-300, 0.1), math.FMA(k+0.5, math.Pi, lu(r, 1e-16, 1e-2))}
 		}},
 	}
 }
@@ -165,14 +175,14 @@ func logRegions() []region {
 		{"moderate", 300, polar(-3, 3)},
 		{"band", 300, func(r *rand.Rand) []float64 {
 			m, t := uni(r, 0.71, 1.73), uni(r, -math.Pi, math.Pi)
-			return []float64{m * math.Cos(t), m * math.Sin(t)}
+			return []float64{float64(m * libm.Cos(t)), float64(m * libm.Sin(t))}
 		}},
 		{"unit", 300, func(r *rand.Rand) []float64 {
 			if r.IntN(3) == 0 {
 				return []float64{math.Copysign(1, float64(r.IntN(2)*2-1)), lu(r, 1e-300, 1e-5)}
 			}
 			m, t := 1+lu2(r, -52, -20), uni(r, -math.Pi, math.Pi)
-			return []float64{m * math.Cos(t), m * math.Sin(t)}
+			return []float64{float64(m * libm.Cos(t)), float64(m * libm.Sin(t))}
 		}},
 		{"huge", 200, polar(500, 1023)},
 		{"cut", 300, func(r *rand.Rand) []float64 {
@@ -195,7 +205,7 @@ func log1pRegions(expm1 bool) []region {
 			// Re = expm1(x) cos y - 2 sin²(y/2) cancels where x ≈ y²/2.
 			region{"cancel", 300, func(r *rand.Rand) []float64 {
 				y := lu(r, 1e-8, 1)
-				return []float64{y * y / 2 * (1 + lu(r, 1e-12, 1e-2)), y}
+				return []float64{float64(y * y / 2 * (1 + lu(r, 1e-12, 1e-2))), y}
 			}},
 			region{"wide", 200, func(r *rand.Rand) []float64 { return []float64{uni(r, -745, 709), lu(r, 1e-3, 1e4)} }})
 	}
@@ -203,7 +213,7 @@ func log1pRegions(expm1 bool) []region {
 		// |1 + z|² = 2x + x² + y² cancels where x < 0 and y² ≈ -2x.
 		region{"cancel", 300, func(r *rand.Rand) []float64 {
 			x := -math.Abs(lu(r, 1e-16, 0.4))
-			return []float64{x, math.Copysign(math.Sqrt(-2*x-x*x)*(1+lu(r, 1e-12, 1e-2)), float64(r.IntN(2)*2-1))}
+			return []float64{x, math.Copysign(math.Sqrt(math.FMA(-x, x, -2*x))*(1+lu(r, 1e-12, 1e-2)), float64(r.IntN(2)*2-1))}
 		}},
 		region{"near-1", 200, func(r *rand.Rand) []float64 { return []float64{-1 + lu(r, 1e-16, 0.1), lu(r, 1e-300, 0.1)} }},
 		region{"huge", 200, polar(30, 1023)},
@@ -221,7 +231,7 @@ func catrigRegions() []region {
 		{"branch", 300, func(r *rand.Rand) []float64 {
 			p := [][2]float64{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}[r.IntN(4)]
 			d, t := math.Abs(lu2(r, -52, -10)), uni(r, -math.Pi, math.Pi)
-			return []float64{p[0] + d*math.Cos(t), p[1] + d*math.Sin(t)}
+			return []float64{math.FMA(d, libm.Cos(t), p[0]), math.FMA(d, libm.Sin(t), p[1])}
 		}},
 		{"cut-real", 200, func(r *rand.Rand) []float64 {
 			return []float64{math.Copysign(1+math.Abs(lu(r, 1e-15, 1e15)), float64(r.IntN(2)*2-1)), cutYs[r.IntN(len(cutYs))]}
@@ -263,7 +273,7 @@ func powRegions() []region {
 		}},
 		{"unit", 200, func(r *rand.Rand) []float64 {
 			m, t := 1+lu2(r, -52, -10), uni(r, -math.Pi, math.Pi)
-			return []float64{m * math.Cos(t), m * math.Sin(t), lu(r, 1, 1e8), uni(r, -1, 1)}
+			return []float64{float64(m * libm.Cos(t)), float64(m * libm.Sin(t)), lu(r, 1, 1e8), uni(r, -1, 1)}
 		}},
 		{"wide", 200, func(r *rand.Rand) []float64 {
 			p := polar(-200, 200)(r)
@@ -285,7 +295,7 @@ func arithRegions(div bool) []region {
 		{"cancel", 400, func(r *rand.Rand) []float64 {
 			a, b, c := lu2(r, -10, 10), lu2(r, -10, 10), lu2(r, -10, 10)
 			// ac - bd (product) or ac + bd (quotient numerator) nearly cancels.
-			d := a * c / b * (1 + lu(r, 1e-16, 1e-3))
+			d := float64(a * c / b * (1 + lu(r, 1e-16, 1e-3)))
 			if div {
 				d = -d
 			}
@@ -446,30 +456,51 @@ func generate(f fixture) error {
 		}
 		body.WriteString(strings.Join(cols, "\t") + "\n")
 	}
-	var out bytes.Buffer
-	gz, _ := gzip.NewWriterLevel(&out, gzip.BestCompression)
-	fmt.Fprintf(gz, "# c_%s: %s; %d argument(s); columns: region, args, re hi, re lo, im hi, im lo\n", f.name, f.doc, len(f.vars))
-	fmt.Fprintf(gz, "# oracle: mpmath %s at %d and %d bits (rows that disagree dropped: %d); signed zero arguments bound as +-2^-4000\n",
+	var plain bytes.Buffer
+	fmt.Fprintf(&plain, "# c_%s: %s; %d argument(s); columns: region, args, re hi, re lo, im hi, im lo\n", f.name, f.doc, len(f.vars))
+	fmt.Fprintf(&plain, "# oracle: mpmath %s at %d and %d bits (rows that disagree dropped: %d); signed zero arguments bound as +-2^-4000\n",
 		mporacle.MpmathVersion, f.prec()[0], f.prec()[1], dropped)
-	gz.Write(body.Bytes())
-	if err := gz.Close(); err != nil {
-		return err
-	}
+	plain.Write(body.Bytes())
 	log.Printf("c_%-6s %5d rows, dropped %d", f.name, len(pts)-dropped, dropped)
-	return os.WriteFile("../cmplx/testdata/c_"+f.name+".tsv.gz", out.Bytes(), 0o644)
+	return genout.WriteGzip("../cmplx/testdata/c_"+f.name+".tsv.gz", plain.Bytes())
+}
+
+// selectFixtures returns the fixtures named, in table order, or all of them
+// when no name is given. A name that matches no fixture is an error: it would
+// otherwise check nothing and exit 0.
+func selectFixtures(all []fixture, names []string) ([]fixture, error) {
+	if len(names) == 0 {
+		return all, nil
+	}
+	want := map[string]bool{}
+	for _, n := range names {
+		want[n] = true
+	}
+	var run []fixture
+	for _, f := range all {
+		if want[f.name] {
+			run = append(run, f)
+			delete(want, f.name)
+		}
+	}
+	for _, n := range names {
+		if want[n] {
+			return nil, fmt.Errorf("no fixture named %q", n)
+		}
+	}
+	return run, nil
 }
 
 func main() {
-	want := map[string]bool{}
-	for _, a := range os.Args[1:] {
-		want[a] = true
+	flag.Parse()
+	run, err := selectFixtures(fixtures(), flag.Args())
+	if err != nil {
+		log.Fatal(err)
 	}
 	var wg sync.WaitGroup
-	errs := make(chan error, 32)
-	for _, f := range fixtures() {
-		if len(want) > 0 && !want[f.name] {
-			continue
-		}
+	// One slot per fixture: no worker can block on a send before wg.Wait.
+	errs := make(chan error, len(run))
+	for _, f := range run {
 		wg.Go(func() {
 			if err := generate(f); err != nil {
 				errs <- err
@@ -478,7 +509,12 @@ func main() {
 	}
 	wg.Wait()
 	close(errs)
+	failed := false
 	for err := range errs {
-		log.Fatal(err)
+		log.Print(err)
+		failed = true
+	}
+	if failed {
+		os.Exit(1)
 	}
 }
