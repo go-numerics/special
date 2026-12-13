@@ -457,18 +457,42 @@ func generate(f fixture) error {
 	return genout.WriteGzip("../cmplx/testdata/c_"+f.name+".tsv.gz", plain.Bytes())
 }
 
+// selectFixtures returns the fixtures named, in table order, or all of them
+// when no name is given. A name that matches no fixture is an error: it would
+// otherwise check nothing and exit 0.
+func selectFixtures(all []fixture, names []string) ([]fixture, error) {
+	if len(names) == 0 {
+		return all, nil
+	}
+	want := map[string]bool{}
+	for _, n := range names {
+		want[n] = true
+	}
+	var run []fixture
+	for _, f := range all {
+		if want[f.name] {
+			run = append(run, f)
+			delete(want, f.name)
+		}
+	}
+	for _, n := range names {
+		if want[n] {
+			return nil, fmt.Errorf("no fixture named %q", n)
+		}
+	}
+	return run, nil
+}
+
 func main() {
 	flag.Parse()
-	want := map[string]bool{}
-	for _, a := range flag.Args() {
-		want[a] = true
+	run, err := selectFixtures(fixtures(), flag.Args())
+	if err != nil {
+		log.Fatal(err)
 	}
 	var wg sync.WaitGroup
-	errs := make(chan error, 32)
-	for _, f := range fixtures() {
-		if len(want) > 0 && !want[f.name] {
-			continue
-		}
+	// One slot per fixture: no worker can block on a send before wg.Wait.
+	errs := make(chan error, len(run))
+	for _, f := range run {
 		wg.Go(func() {
 			if err := generate(f); err != nil {
 				errs <- err

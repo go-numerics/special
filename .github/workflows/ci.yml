@@ -43,7 +43,7 @@ jobs:
           # -count=1: the generated files live outside the tools module, so
           # go test's result cache does not see them change.
           # gendrift without -mpmath: the pure-Go generators only (job gendrift).
-          go -C tools test -count=1 ./fmalint ./testbudget ./mutgate ./geninline ./gendrift
+          go -C tools test -count=1 ./fmalint ./testbudget ./mutgate ./geninline ./gendrift ./internal/genout ./gencomplex
           go -C tools run ./fmalint -C .. . ./dd ./cmplx ./nd ./internal/libm
       - name: Test + 100% coverage gate
         shell: bash
