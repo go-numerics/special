@@ -45,6 +45,32 @@ func TestSelectFixturesRefusesAnUnknownName(t *testing.T) {
 	}
 }
 
+func regionNames(rs []region) []string {
+	var out []string
+	for _, r := range rs {
+		out = append(out, r.name)
+	}
+	return out
+}
+
+// expm1 and log1p share their small-argument regions and differ after them:
+// expm1 adds the x ≈ y²/2 cancellation and a wide strip, log1p the |1+z|
+// cancellation, the neighbourhood of -1, huge arguments and the cut.
+func TestLog1pRegionsByFunction(t *testing.T) {
+	common := []string{"tiny", "small", "moderate", "axes"}
+	for _, tc := range []struct {
+		expm1 bool
+		want  []string
+	}{
+		{true, append(slices.Clone(common), "cancel", "wide")},
+		{false, append(slices.Clone(common), "cancel", "near-1", "huge", "cut")},
+	} {
+		if got := regionNames(log1pRegions(tc.expm1)); !slices.Equal(got, tc.want) {
+			t.Errorf("log1pRegions(%v) = %q, want %q", tc.expm1, got, tc.want)
+		}
+	}
+}
+
 // The real table: every name is distinct, so selecting by name is exact.
 func TestFixtureNamesDistinct(t *testing.T) {
 	seen := map[string]bool{}
