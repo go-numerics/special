@@ -40,11 +40,14 @@ jobs:
       - run: go build ./...
       - name: No float product open to multiply-add fusion (tools/fmalint)
         run: |
-          # -count=1: the generated files live outside the tools module, so
-          # go test's result cache does not see them change.
+          # -count=1: gendrift compares through child processes (go run), and
+          # go test's result cache only tracks files the test binary itself opens.
           # gendrift without -mpmath: the pure-Go generators only (job gendrift).
           go -C tools test -count=1 ./fmalint ./testbudget ./mutgate ./geninline ./gendrift ./internal/genout ./gencomplex
           go -C tools run ./fmalint -C .. . ./dd ./cmplx ./nd ./internal/libm
+          # gencomplex draws the cmplx fixture arguments: they must be the
+          # same bits on every architecture for gendrift to reproduce them.
+          go -C tools run ./fmalint ./gencomplex
       - name: Test + 100% coverage gate
         shell: bash
         run: |
@@ -287,9 +290,9 @@ jobs:
   gendrift:
     name: generated files up to date (mpmath)
     runs-on: ubuntu-latest
-    # tools/genfit alone took about 19 min on a loaded Mac (2026-12-13); the
-    # first CI runs set the real figure, tighten once measured.
-    timeout-minutes: 45
+    # Measured on ubuntu-latest: about 22 min for the whole job (run of
+    # 2026-12-13, PR #120), genfit being most of it.
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
@@ -298,7 +301,7 @@ jobs:
       - name: Install uv (pinned)
         run: pipx install uv==0.9.28
       - name: Regenerate every table and compare it with the committed file
-        run: go -C tools test -count=1 -v -timeout 40m ./gendrift -args -mpmath
+        run: go -C tools test -count=1 -v -timeout 32m ./gendrift -args -mpmath
 
   govulncheck:
     name: govulncheck
