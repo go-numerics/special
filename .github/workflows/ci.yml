@@ -40,7 +40,9 @@ jobs:
       - run: go build ./...
       - name: No float product open to multiply-add fusion (tools/fmalint)
         run: |
-          go -C tools test ./fmalint ./testbudget ./mutgate
+          # -count=1: the generated files live outside the tools module, so
+          # go test's result cache does not see them change.
+          go -C tools test -count=1 ./fmalint ./testbudget ./mutgate ./geninline
           go -C tools run ./fmalint -C .. . ./dd ./cmplx ./nd ./internal/libm
       - name: Test + 100% coverage gate
         shell: bash

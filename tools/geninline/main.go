@@ -102,9 +102,17 @@ func main() {
 	if err := os.Chdir(".."); err != nil { // the special package
 		log.Fatal(err)
 	}
-	files, _ := filepath.Glob("*.go")
+	if err := os.WriteFile(outName, generate("."), 0o644); err != nil {
+		log.Fatal(err)
+	}
+}
+
+// generate returns the text of zz_inline.go produced from the package
+// sources in dir.
+func generate(dir string) []byte {
+	files, _ := filepath.Glob(filepath.Join(dir, "*.go"))
 	for _, f := range files {
-		if strings.HasSuffix(f, "_test.go") || f == "zz_inline.go" {
+		if strings.HasSuffix(f, "_test.go") || filepath.Base(f) == "zz_inline.go" {
 			continue
 		}
 		src, err := os.ReadFile(f)
@@ -141,12 +149,10 @@ func main() {
 	}
 	src, err := format.Source(out.Bytes())
 	if err != nil {
-		os.WriteFile("zz_inline.go.broken", out.Bytes(), 0o644)
+		os.WriteFile(filepath.Join(dir, "zz_inline.go.broken"), out.Bytes(), 0o644)
 		log.Fatal(err)
 	}
-	if err := os.WriteFile(outName, src, 0o644); err != nil {
-		log.Fatal(err)
-	}
+	return src
 }
 
 // fresh returns a newly parsed copy of a declaration.
