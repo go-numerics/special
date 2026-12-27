@@ -12,11 +12,11 @@
 // to v, but each float64 is correctly rounded unless v lies within about
 // 2^-(prec-2) of a rounding boundary.
 //
-// 2^(j/64) is six square roots of 2^j (big.Float.Sqrt at 400 bits; TestExpTable checks x^64);
-// log(j/128) and ln 2 are 2*atanh((x-1)/(x+1)), whose series gains at least
-// 5 bits a term over the log table's range (|z| <= 38/218) and about 3.17
-// for ln 2 (z = 1/3). Neither needs mpmath, which
-// produced the first committed version of both files: this program
+// 2^(j/64) is six square roots of 2^j (big.Float.Sqrt at 400 bits;
+// TestExpTable checks x^64); log(j/128) and ln 2 are 2*atanh((x-1)/(x+1)),
+// whose series gains at least 5 bits a term over the log table's range
+// (|z| <= 38/218) and about 3.17 for ln 2 (z = 1/3). Neither needs mpmath,
+// which produced the first committed version of both files: this program
 // reproduces those values bit for bit, a cross-check of the two.
 package main
 
