@@ -164,8 +164,9 @@ func Exp(a DD) float64 {
 // exact (ln2/64 split in three parts, the first with 32 significant bits so
 // that n times it is exact for |n| < 2^21, the second through TwoProd);
 // exp(r) = 1 + r + r²/2 + r³ P(r) with 1 + r + r²/2 in double-double and
-// P (to r^9/9!, truncation below 2^-86) in float64; 2^(j/64) from a 300-bit
-// mpmath table (zz_exptable.go).
+// P (to r^9/9!, truncation below 2^-86) in float64; 2^(j/64) from a table
+// (zz_exptable.go) written by tools/genddtable with math/big at 400 bits,
+// bit-identical to the 300-bit mpmath table it replaced.
 func ExpMant(a DD) (m DD, k int) {
 	x := a.Hi
 	switch {
@@ -226,8 +227,9 @@ func Ldexp(a DD, k int) DD {
 // nearest m, and log m = log c + 2 atanh(s), s = (m-c)/(m+c). m-c is exact
 // (Sterbenz), s is formed in double-double, |s| < 1/360, and
 // 2 atanh(s) = 2s + s³ (2/3 + 2s²/5 + 2s⁴/7) with the second part (below
-// 2^-16 of the first) in float64. log c comes from a 300-bit mpmath table
-// (zz_logtable.go); k ln2 is added exactly.
+// 2^-16 of the first) in float64. log c comes from a table (zz_logtable.go)
+// written by tools/genddtable with math/big at 400 bits, bit-identical to the
+// 300-bit mpmath table it replaced; k ln2 is added exactly.
 //
 // Log(0) = -Inf, Log(+Inf) = +Inf, NaN for x < 0 or NaN (as math.Log).
 func Log(x float64) DD {

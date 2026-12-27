@@ -43,7 +43,7 @@ jobs:
           # -count=1: gendrift compares through child processes (go run), and
           # go test's result cache only tracks files the test binary itself opens.
           # gendrift without -mpmath: the pure-Go generators only (job gendrift).
-          go -C tools test -count=1 ./fmalint ./testbudget ./mutgate ./geninline ./gendrift ./internal/genout ./gencomplex
+          go -C tools test -count=1 ./fmalint ./testbudget ./mutgate ./geninline ./gendrift ./internal/genout ./gencomplex ./genddtable
           go -C tools run ./fmalint -C .. . ./dd ./cmplx ./nd ./internal/libm
           # gencomplex draws the cmplx fixture arguments: they must be the
           # same bits on every architecture for gendrift to reproduce them.

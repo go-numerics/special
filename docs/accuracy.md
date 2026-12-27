@@ -101,7 +101,9 @@ Two building blocks run through everything:
   algorithms of Joldes, Muller & Popescu (ACM TOMS 44(2), 2017). `dd.Exp`
   and `dd.Log` are table-driven after Tang (ACM TOMS 15(2), 1989 and 16(4),
   1990), carried to double-double (about 2^-76 and 2^-72 relative), with
-  300-bit mpmath tables.
+  tables written by `tools/genddtable` from math/big at 400 bits
+  (bit-identical to the 300-bit mpmath tables they replaced, and checked
+  for drift by `tools/gendrift`).
 - **Float64 kernels** (`kernels.go`): table-driven exp and log after Tang
   in the arrangement of ARM's optimized-routines (exact Cody–Waite / TwoProd
   reductions, 400-bit tables from `go -C tools run ./genkernel`)

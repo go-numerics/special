@@ -7,9 +7,10 @@
 // -count=1: the generators run as child processes (go run, uv), and go
 // test's result cache tracks only the files the test binary itself opens, not
 // the generator sources and inputs those children read. zz_inline.go is
-// checked by tools/geninline, internal/libm by tools/fmalint.
+// checked by tools/geninline, internal/libm by tools/fmalint. The dd tables
+// (dd/zz_exptable.go, dd/zz_logtable.go) come from tools/genddtable, pure Go
+// on math/big, and are checked with the pure-Go generators.
 //
-// Not checked here, for want of a committed generator: dd/zz_exptable.go and
-// dd/zz_logtable.go. Nor testdata/fixtures: testdata/gen/gen.py writes them
-// from mpmath, and comparing them is a follow-up.
+// Not checked here: testdata/fixtures. testdata/gen/gen.py writes them from
+// mpmath, and comparing them is a follow-up.
 package gendrift
