@@ -112,22 +112,49 @@ func rn(v *big.Float) pair {
 // remainder rounded to nearest, bit for bit. canonical only bounds |lo|;
 // this is what makes the tables correct without the mpmath values they
 // first matched.
+//
+// The oracle shares prec with the generator, so prec has a floor here: at
+// about 110 bits both would degrade together and could still agree. Each
+// Newton result's residual is checked too, so a fixed iteration count that
+// stopped converging fails instead of yielding a wrong reference.
 func TestTablesAreCorrectlyRounded(t *testing.T) {
+	if prec < 200 {
+		t.Fatalf("prec = %d: the oracle needs at least 200 bits to round 106 reliably", prec)
+	}
+	residual := math.Ldexp(1, -300)
 	for j, p := range expTable() {
-		if want := rn(newtonRoot64(j)); p != want {
+		x := newtonRoot64(j)
+		x64 := newFloat().Set(x)
+		for range 6 {
+			x64.Mul(x64, x64)
+		}
+		if e := relErr(x64, pow2(j)); e > residual {
+			t.Errorf("newtonRoot64(%d)^64 relative residual %g > %g", j, e, residual)
+		}
+		if want := rn(x); p != want {
 			t.Errorf("expTable[%d] = %v, want %v", j, p, want)
 		}
 	}
 	for i, p := range logTable() {
 		j := int64(logLo + i)
 		y := newFloat().Quo(newFloat().SetInt64(j), newFloat().SetInt64(logDen))
-		if want := rn(newtonLog(y)); p != want {
+		x := newtonLog(y)
+		if e := relErr(expTaylor(x), y); e > residual {
+			t.Errorf("exp(newtonLog(%d/128)) relative residual %g > %g", j, e, residual)
+		}
+		if want := rn(x); p != want {
 			t.Errorf("logTable[%d] = %v, want %v (j = %d)", i, p, want, j)
 		}
 	}
-	v := newtonLog(newFloat().SetInt64(2))
+	two := newFloat().SetInt64(2)
+	v := newtonLog(two)
+	if e := relErr(expTaylor(v), two); e > residual {
+		t.Errorf("exp(newtonLog(2)) relative residual %g > %g", e, residual)
+	}
 	v.SetMantExp(v, -6)
 	hi, mid, lo := ln2o64()
+	// This bracket fixes hi as the truncation at hiBits only together with
+	// TestLn2o64Split, which checks hi has at most hiBits significant bits.
 	ulpHi := math.Ldexp(1, -6-hiBits)
 	h := newFloat().SetFloat64(hi)
 	if h.Cmp(v) > 0 || newFloat().Add(h, newFloat().SetFloat64(ulpHi)).Cmp(v) <= 0 {
