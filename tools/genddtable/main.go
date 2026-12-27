@@ -7,13 +7,15 @@
 //	go run ./genddtable -check   # compare instead; exit 1 if either differs
 //
 // The values are computed at prec bits, far above the 106 bits a
-// double-double holds, and each one is split as hi = RN(v), lo = RN(v - hi):
-// the double-double nearest to v, the pair is correctly rounded unless v lies
-// within about 2^-(prec-2) of a rounding boundary.
+// double-double holds, and each one is split canonically as hi = RN(v),
+// lo = RN(v - hi), so |lo| <= ulp(hi)/2. That is not always the pair nearest
+// to v, but each float64 is correctly rounded unless v lies within about
+// 2^-(prec-2) of a rounding boundary.
 //
 // 2^(j/64) is six square roots of 2^j (big.Float.Sqrt rounds correctly);
-// log(j/128) and ln 2 are 2*atanh((x-1)/(x+1)), whose series converges at
-// least 5 bits a term over the table's range. Neither needs mpmath, which
+// log(j/128) and ln 2 are 2*atanh((x-1)/(x+1)), whose series gains at least
+// 5 bits a term over the log table's range (|z| <= 38/218) and about 3.17
+// for ln 2 (z = 1/3). Neither needs mpmath, which
 // produced the first committed version of both files: this program
 // reproduces those values bit for bit, a cross-check of the two.
 package main
@@ -60,7 +62,8 @@ func pow2(e int) *big.Float {
 	return v.SetMantExp(v, e)
 }
 
-// split returns the double-double nearest to v.
+// split returns the canonical double-double of v: hi = RN(v),
+// lo = RN(v - hi). It is not always the pair nearest to v.
 func split(v *big.Float) pair {
 	hi, _ := v.Float64()
 	r := newFloat().Sub(v, newFloat().SetFloat64(hi))
