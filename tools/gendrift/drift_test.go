@@ -32,6 +32,12 @@ var pureGo = []stdoutGen{
 	{[]string{"go", "run", "./testdata/gen/fitgo", "temme-sum"}, "zz_igamTemmeSum_gen.go"},
 }
 
+// Generators of the tools module without mpmath that write into the
+// repository; -check makes them compare instead (tools/internal/genout).
+var pureGoCheck = [][]string{
+	{"go", "run", "./genddtable", "-check"}, // dd/zz_exptable.go, dd/zz_logtable.go
+}
+
 func uvPython(script string, args ...string) []string {
 	return append([]string{"uv", "run", "-q", "--with", "mpmath==1.4.1", "python", script}, args...)
 }
@@ -99,6 +105,18 @@ func checkStdout(t *testing.T, gens []stdoutGen) {
 // needs no mpmath differs from what that generator prints now.
 func TestPureGoGeneratorsUpToDate(t *testing.T) {
 	checkStdout(t, pureGo)
+	checkInPlace(t, pureGoCheck)
+}
+
+// checkInPlace runs each -check generator in the tools module; a non-zero
+// exit (a drifted or missing file) fails the subtest with its stderr.
+func checkInPlace(t *testing.T, cmds [][]string) {
+	for _, argv := range cmds {
+		t.Run(argv[2], func(t *testing.T) {
+			t.Parallel()
+			run(t, tools, argv)
+		})
+	}
 }
 
 // TestMpmathGeneratorsUpToDate does the same for the generators that take
@@ -113,10 +131,5 @@ func TestMpmathGeneratorsUpToDate(t *testing.T) {
 		t.Fatalf("-mpmath set but uv is not on PATH: %v", err)
 	}
 	checkStdout(t, mpmathStdout)
-	for _, argv := range mpmathCheck {
-		t.Run(argv[2], func(t *testing.T) {
-			t.Parallel()
-			run(t, tools, argv)
-		})
-	}
+	checkInPlace(t, mpmathCheck)
 }
