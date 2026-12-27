@@ -113,15 +113,18 @@ func rn(v *big.Float) pair {
 // this is what makes the tables correct without the mpmath values they
 // first matched.
 //
-// The oracle shares prec with the generator, so prec has a floor here: at
-// about 110 bits both would degrade together and could still agree. Each
-// Newton result's residual is checked too, so a fixed iteration count that
-// stopped converging fails instead of yielding a wrong reference.
+// The oracle shares prec with the generator: lowered far enough, both would
+// degrade together and could still agree. Each Newton result's residual must
+// be below 2^-residualBits, so a fixed iteration count that stopped
+// converging fails instead of yielding a wrong reference; expTaylor's eight
+// squarings leave a floor up to about 14 bits above 2^-prec, so prec needs
+// that much room over residualBits, and a smaller prec is refused by name.
 func TestTablesAreCorrectlyRounded(t *testing.T) {
-	if prec < 200 {
-		t.Fatalf("prec = %d: the oracle needs at least 200 bits to round 106 reliably", prec)
+	const residualBits = 300
+	if prec < residualBits+20 {
+		t.Fatalf("prec = %d: the 2^-%d residual check needs at least %d bits", prec, residualBits, residualBits+20)
 	}
-	residual := math.Ldexp(1, -300)
+	residual := math.Ldexp(1, -residualBits)
 	for j, p := range expTable() {
 		x := newtonRoot64(j)
 		x64 := newFloat().Set(x)
