@@ -65,6 +65,110 @@ func canonical(t *testing.T, what string, p pair) {
 	}
 }
 
+// newtonRoot64 returns 2^(j/64) by Newton's method on x^64 = 2^j, an
+// algorithm the generator does not use. Each step doubles the correct bits
+// from the float64 start (53): six steps reach far past prec.
+func newtonRoot64(j int) *big.Float {
+	x := newFloat().SetFloat64(math.Pow(2, float64(j)/64))
+	target := pow2(j)
+	for range 6 {
+		x64 := newFloat().Set(x)
+		for range 6 {
+			x64.Mul(x64, x64)
+		}
+		// x -= x*(x^64 - 2^j) / (64*x^64)
+		d := newFloat().Sub(x64, target)
+		d.Mul(d, x)
+		d.Quo(d, x64.SetMantExp(x64, 6))
+		x.Sub(x, d)
+	}
+	return x
+}
+
+// newtonLog returns log(y) by Newton's method on expTaylor(x) = y, for
+// log(y) in (-1, 1): neither the atanh series nor square roots.
+func newtonLog(y *big.Float) *big.Float {
+	f, _ := y.Float64()
+	x := newFloat().SetFloat64(math.Log(f))
+	for range 6 {
+		e := expTaylor(x)
+		d := newFloat().Sub(y, e)
+		x.Add(x, d.Quo(d, e))
+	}
+	return x
+}
+
+// rn returns the canonical pair of v, written here rather than taken from
+// split: hi = RN(v), lo = RN(v - hi), both by big.Float's own rounding.
+func rn(v *big.Float) pair {
+	hi, _ := new(big.Float).SetPrec(53).SetMode(big.ToNearestEven).Set(v).Float64()
+	r := newFloat().Sub(v, newFloat().SetFloat64(hi))
+	lo, _ := new(big.Float).SetPrec(53).SetMode(big.ToNearestEven).Set(r).Float64()
+	return pair{hi, lo}
+}
+
+// TestTablesAreCorrectlyRounded checks every entry against a value from an
+// independent algorithm: hi must be v rounded to nearest and lo the
+// remainder rounded to nearest, bit for bit. canonical only bounds |lo|;
+// this is what makes the tables correct without the mpmath values they
+// first matched.
+//
+// The oracle shares prec with the generator: lowered far enough, both would
+// degrade together and could still agree. Each Newton result's residual must
+// be below 2^-residualBits, so a fixed iteration count that stopped
+// converging fails instead of yielding a wrong reference; expTaylor's eight
+// squarings leave a floor up to about 14 bits above 2^-prec, so prec needs
+// that much room over residualBits, and a smaller prec is refused by name.
+func TestTablesAreCorrectlyRounded(t *testing.T) {
+	const residualBits = 300
+	if prec < residualBits+20 {
+		t.Fatalf("prec = %d: the 2^-%d residual check needs at least %d bits", prec, residualBits, residualBits+20)
+	}
+	residual := math.Ldexp(1, -residualBits)
+	for j, p := range expTable() {
+		x := newtonRoot64(j)
+		x64 := newFloat().Set(x)
+		for range 6 {
+			x64.Mul(x64, x64)
+		}
+		if e := relErr(x64, pow2(j)); e > residual {
+			t.Errorf("newtonRoot64(%d)^64 relative residual %g > %g", j, e, residual)
+		}
+		if want := rn(x); p != want {
+			t.Errorf("expTable[%d] = %v, want %v", j, p, want)
+		}
+	}
+	for i, p := range logTable() {
+		j := int64(logLo + i)
+		y := newFloat().Quo(newFloat().SetInt64(j), newFloat().SetInt64(logDen))
+		x := newtonLog(y)
+		if e := relErr(expTaylor(x), y); e > residual {
+			t.Errorf("exp(newtonLog(%d/128)) relative residual %g > %g", j, e, residual)
+		}
+		if want := rn(x); p != want {
+			t.Errorf("logTable[%d] = %v, want %v (j = %d)", i, p, want, j)
+		}
+	}
+	two := newFloat().SetInt64(2)
+	v := newtonLog(two)
+	if e := relErr(expTaylor(v), two); e > residual {
+		t.Errorf("exp(newtonLog(2)) relative residual %g > %g", e, residual)
+	}
+	v.SetMantExp(v, -6)
+	hi, mid, lo := ln2o64()
+	// This bracket fixes hi as the truncation at hiBits only together with
+	// TestLn2o64Split, which checks hi has at most hiBits significant bits.
+	ulpHi := math.Ldexp(1, -6-hiBits)
+	h := newFloat().SetFloat64(hi)
+	if h.Cmp(v) > 0 || newFloat().Add(h, newFloat().SetFloat64(ulpHi)).Cmp(v) <= 0 {
+		t.Errorf("ln2o64 hi = %g is not ln(2)/64 truncated to %d bits", hi, hiBits)
+	}
+	r := newFloat().Sub(v, h)
+	if want := rn(r); want.hi != mid || want.lo != lo {
+		t.Errorf("ln2o64 mid, lo = %g, %g, want %g, %g", mid, lo, want.hi, want.lo)
+	}
+}
+
 func TestPow2KeepsWorkingPrecision(t *testing.T) {
 	for _, e := range []int{0, 5, 63, -408} {
 		if p := pow2(e).Prec(); p != prec {
